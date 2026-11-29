@@ -6,7 +6,8 @@
 # plugin と marketplace は mise codex:restore が導入する（Codex が [marketplaces]・[plugins] を書く）。
 # 全体向けの指示は同じディレクトリの AGENTS.md（dotfiles 管理）にある。
 
-model = "gpt-6.1-sol"
+# model は書かない。未指定のとき Codex はモデルカタログの先頭（priority 1）を選ぶので、新しいモデルが出ても設定を変えずに追従する。
+# 推論の強さは書く。書かないとモデルごとの既定値（gpt-6.2-sol では low）になる。
 model_reasoning_effort = "high"
 plan_mode_reasoning_effort = "high"
 
