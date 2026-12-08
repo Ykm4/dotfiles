@@ -98,6 +98,8 @@ cask "font-jetbrains-mono-nerd-font"
 cask "font-monaspace"
 # Terminal emulator that uses platform-native UI and GPU acceleration
 cask "ghostty"
+# Japanese input software
+cask "google-japanese-ime"
 # Client-side GUI application for modern database development and operations
 cask "nosql-workbench"
 # Control your tools with a few keystrokes

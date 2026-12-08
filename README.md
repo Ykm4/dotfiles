@@ -20,7 +20,7 @@ chezmoi apply                                                # [3] 再適用で�
 - `.chezmoiroot` — source rootは`home/`
 - ソースリポジトリの実体は`~/other/dotfiles`（`sourceDir`設定で明示）
 - `scripts/ensure-prereqs.sh` — `hooks.read-source-state.pre`から毎回実行（Homebrew/1Passwordの導入と認証検査）
-- `home/.chezmoiscripts/` — `run_onchange`スクリプト（brew bundle/mise install/duti）
+- `home/.chezmoiscripts/` — `run_onchange`スクリプト（brew bundle/mise install/duti/入力ソース）
 
 ## 管理対象
 
