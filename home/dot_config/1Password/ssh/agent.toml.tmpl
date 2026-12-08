@@ -10,11 +10,3 @@ vault = "dotfiles"
 item  = "git-signing-hucom-system"
 vault = "hucomsystem"
 
-# 取引先の踏み台鍵（dev / stg）。item 名と vault 名は取引先の識別子にあたるため 1Password から注入する。
-[[ssh-keys]]
-item  = "{{ onepasswordRead "op://dotfiles/identity/ssh-item-partner-b-dev" }}"
-vault = "{{ onepasswordRead "op://dotfiles/identity/ssh-vault-partner-b" }}"
-
-[[ssh-keys]]
-item  = "{{ onepasswordRead "op://dotfiles/identity/ssh-item-partner-b-stg" }}"
-vault = "{{ onepasswordRead "op://dotfiles/identity/ssh-vault-partner-b" }}"
