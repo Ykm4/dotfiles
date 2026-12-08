@@ -34,12 +34,17 @@ for arg in "$@"; do
     esac
 done
 
-# 変数とファイルの組は台帳から生成した allowlist に一致するものだけを許可する。
+# 変数とファイルの組は台帳と keywrapFirecrawlAllow から生成した allowlist に一致するものだけを許可する。
 pair="${var_name}|${secret_file}"
 case "$pair" in
 {{- range $prof, $svcs := $ledger }}
 {{- if hasKey $svcs "firecrawl" }}
     '{{ (index $svcs "firecrawl").header.var }}|{{ $.chezmoi.homeDir }}/.config/secrets/claude/{{ $prof }}.env') ;;
+{{- end }}
+{{- end }}
+{{- if hasKey . "keywrapFirecrawlAllow" }}
+{{- range .keywrapFirecrawlAllow }}
+    '{{ .var }}|{{ $.chezmoi.homeDir }}/.config/secrets/claude/{{ .file }}.env') ;;
 {{- end }}
 {{- end }}
     *)

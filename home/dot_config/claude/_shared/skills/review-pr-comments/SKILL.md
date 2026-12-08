@@ -15,7 +15,6 @@ allowed-tools:
   # 呼び出し時の literal path はどれになるか決まらないため全形態を許可する。
   - Bash(/Users/ykm4/.claude/skills/review-pr-comments/scripts/*)
   - Bash(/Users/ykm4/.config/claude/_shared/skills/review-pr-comments/scripts/*)
-  - Bash(/Users/ykm4/.config/claude/client/skills/review-pr-comments/scripts/*)
   - Bash(/Users/ykm4/.config/claude/hucom/skills/review-pr-comments/scripts/*)
   - Read
   - Edit

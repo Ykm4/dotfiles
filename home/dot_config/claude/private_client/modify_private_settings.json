@@ -1,2 +1,0 @@
-{{- /* chezmoi:modify-template */ -}}
-{{ includeTemplate "claude/render-settings" (dict "extra" "work/client/.chezmoitemplates/client/settings-extra.json" "stdin" .chezmoi.stdin "root" .) }}
