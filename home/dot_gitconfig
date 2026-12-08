@@ -30,3 +30,6 @@
 ; [user] より後に置くこと。後勝ちで上書きされる。
 [includeIf "gitdir/i:~/work/hucom-system/"]
 	path = ~/.config/git/config.d/hucom-system
+; dotfiles（公開側と submodule の client-dotfiles）のコミットは署名しない。席を外していても 1Password の承認なしでコミットできるようにするため。
+[includeIf "gitdir/i:~/other/dotfiles/"]
+	path = ~/.config/git/config.d/dotfiles

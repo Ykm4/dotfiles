@@ -1,0 +1,6 @@
+; ~/other/dotfiles/ 配下（submodule を含む）でのみ読み込まれる。読み込み条件は ~/.gitconfig の includeIf にある。
+; 署名には 1Password の承認が要り、席を外しているとコミットできない。リポジトリは署名を必須にしていないので、ここでは署名しない。
+[commit]
+	gpgsign = false
+[tag]
+	gpgsign = false
