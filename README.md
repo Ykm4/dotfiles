@@ -31,8 +31,7 @@ chezmoi apply                                                # [3] 再適用で�
 - SSHクライアント設定（`.ssh/config`）— 既定の`IdentityAgent`は1PasswordのSSHエージェント。`config.d/*`で`IdentityAgent`を指定したHostはその指定を使う
 - 1Password SSHエージェントの鍵許可リスト（`1Password/ssh/agent.toml`）— エージェントに載せる鍵をここで明示的に絞る（今はコミット署名用の鍵だけ）。
 - ghostty・starship・mise・duti・bat・direnvの各設定
-- Finicky設定（`~/.finicky.js`）— リンクを対応表に従いブラウザ・プロファイルへ振り分け、Slack/Zoom/Teamsはdeep linkでアプリ起動（既定はArc）。取引先の識別子（プロファイル名・ドメイン・GCPプロジェクト）は1Passwordから注入。検証は`mise finicky:verify`（dry-runでブラウザを開かずに全経路を確認する）。
-- cmux設定（`~/.config/cmux/cmux.json`）— ターミナル内`open`の横取りを無効化しFinicky経由に統一。変更後は`cmux reload-config`で反映
+- cmux設定（`~/.config/cmux/cmux.json`）— ターミナル内`open`の横取りを無効化し既定ブラウザで開く。変更後は`cmux reload-config`で反映
 - lazygit設定（`~/.config/lazygit/config.yml`）— macOSの既定パスは`~/Library/Application Support`のため`.zshenv`の`LG_CONFIG_FILE`でXDGパスを参照させる
 - Codex CLI設定の雛形（`~/.codex/config.toml`）— `create_`方式で初回のみ生成。以後はCodex自身がtrust情報等を追記するため管理外で育てる（取引先パス・取引先MCPは雛形に含めない）
 - gcloudのconfigurationファイル（`hucom-system`・`personal`の2プロファイル。account・projectの値は1Passwordから注入）
@@ -60,7 +59,6 @@ chezmoi apply                                                # [3] 再適用で�
 - Claude Desktop（アプリ本体はBrewfileのcask）は`claude_desktop_config.json`に宣言的設定を置かない方針とし、MCPは拡張とコネクタに一本化する。復元は次の2つを手動で行う。
   - 設定 > エクステンションからFilesystem・Chrome control・Context7を再インストールし、Filesystemの許可ディレクトリを最小限で再設定する。
   - 設定 > コネクタで1Password等を再接続する。ChatとCowork用のスキル・プラグイン・コネクタはclaude.aiアカウント同期のため、サインインすれば復元される。
-- Finickyを一度起動し、macOSの既定ブラウザに設定する（OSの確認ダイアログで承認する。ブラウザの振り分けルールは`~/.finicky.js`が担う）。
 - colimaのVMを初回起動時にリソース指定で作成する: `colima start --cpu 6 --memory 6 --disk 100`（既定値のままVMを作った場合は`colima delete`後に再作成する）。
 
 ## 1Password の Vault/item 構成（値は非掲載）
@@ -68,7 +66,7 @@ chezmoi apply                                                # [3] 再適用で�
 chezmoiのテンプレートは、機構の値を`dotfiles` Vaultから、プロファイル別のcredentialを所有者別のVault（`ykum4`=personal・`client-*`=取引先・`hucomsystem`=自社）から参照する。
 
 - `dotfiles` Vault
-  - item `identity` — gcloudのaccount・project（`hucom-system`・`personal`の各プロファイル分）、Finicky用の取引先識別子、取引先踏み台のSSH設定。Finicky用は`finicky-profile/domain/gcp-project-partner-*`、Slack導入時は`finicky-slack-subdomain/team-partner-*`も必須。SSH用は`ssh-vault-partner-*`・`ssh-item-partner-*-{dev,stg}`・`ssh-pubkey-partner-*-{dev,stg}`・`ssh-config-partner-*`の4系統
+  - item `identity` — gcloudのaccount・project（`hucom-system`・`personal`の各プロファイル分）
   - item `mise-secrets` — miseのsecrets.tomlに注入するdotfiles機構の値（取引先envパス）。プロファイル別のAPIキーはここに置かない
   - item `gws-client-secret` — Google Workspace APIのclient secret（`hucom-system`・`personal`の各プロファイル分）
   - item `git-signing` — コミット署名用SSH鍵（1PasswordのSSHエージェント経由でのみ使用し、秘密鍵はディスクに書き出さない）

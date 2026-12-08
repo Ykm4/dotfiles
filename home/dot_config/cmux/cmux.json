@@ -10,12 +10,12 @@
   },
 
   "browser": {
-    // ターミナル内の open コマンドを cmux 内ブラウザで横取りしない（URL は既定ブラウザの Finicky 経由で開く）。
+    // ターミナル内の open コマンドを cmux 内ブラウザで横取りしない（URL は既定ブラウザで開く）。
     "interceptTerminalOpenCommandInCmuxBrowser": false
   },
 
   "sidebar": {
-    // サイドバーの PR リンクも Finicky 経由にして、github.com の振り分けルール（Chrome 個人）と一貫させる。
+    // サイドバーの PR リンクも既定ブラウザで開く。
     "openPullRequestLinksInCmuxBrowser": false
   },
 

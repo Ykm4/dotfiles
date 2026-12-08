@@ -27,7 +27,7 @@
       "**Trusted cloud buckets**: None configured",
       "**Key internal services**: None configured",
       "**Internal package registry**: None configured",
-      "**Sensitive data locations & audiences**: 1Password vaults/items referenced by this repo's chezmoi templates (SSH keys, gcloud account/project values, partner/取引先 identifiers, Finicky routing identifiers) — never materialized into repo files; share only with the repo owner (Ykm4)",
+      "**Sensitive data locations & audiences**: 1Password vaults/items referenced by this repo's chezmoi templates (SSH keys, gcloud account/project values, partner/取引先 identifiers) — never materialized into repo files; share only with the repo owner (Ykm4)",
       "**Data retention / declassification**: None configured",
       "**Sensitive remote targets**: any namespace, host, or container whose name carries `prod` or `production` as a whole word or name segment",
       "**Protected deployment namespaces / environments**: None configured — fall back to the Sensitive remote targets heuristic",
