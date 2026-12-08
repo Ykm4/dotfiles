@@ -28,9 +28,8 @@ chezmoi apply                                                # [3] 再適用で�
 - zsh設定（`.zshrc`/`.zprofile`/`.zshenv`）
 - git設定（`.gitconfig`・`git/allowed_signers`・`git/ignore`）— コミット署名は1PasswordのSSHエージェント経由
 - gh（GitHub CLI）設定（`gh/private_config.yml`）
-- SSHクライアント設定（`.ssh/config`）— `IdentityAgent`を1PasswordのSSHエージェントに固定
-- 1Password SSHエージェントの鍵許可リスト（`1Password/ssh/agent.toml`）— エージェントに載せる鍵をここで明示的に絞る。取引先の鍵はitem名・vault名が識別子にあたるため1Passwordから注入。
-- 取引先踏み台向けSSH設定（`.ssh/config.local`）と公開鍵（`.ssh/partner-*.pub`）— 値は1Passwordから注入。秘密鍵はSSH Keyアイテムとしてエージェントが保持し、ディスクには置かない。`IdentityFile`には公開鍵を指定し`IdentitiesOnly yes`を維持する（外すとエージェント上の全鍵を順に提示するため`MaxAuthTries`に達し、無関係な鍵をサーバへ送ることになる）。既存鍵の取り込みは`op`では行えず1Passwordアプリからインポートする。
+- SSHクライアント設定（`.ssh/config`）— 既定の`IdentityAgent`は1PasswordのSSHエージェント。`config.d/*`で`IdentityAgent`を指定したHostはその指定を使う
+- 1Password SSHエージェントの鍵許可リスト（`1Password/ssh/agent.toml`）— エージェントに載せる鍵をここで明示的に絞る（今はコミット署名用の鍵だけ）。
 - ghostty・starship・mise・duti・bat・direnvの各設定
 - Finicky設定（`~/.finicky.js`）— リンクを対応表に従いブラウザ・プロファイルへ振り分け、Slack/Zoom/Teamsはdeep linkでアプリ起動（既定はArc）。取引先の識別子（プロファイル名・ドメイン・GCPプロジェクト）は1Passwordから注入。検証は`mise finicky:verify`（dry-runでブラウザを開かずに全経路を確認する）。
 - cmux設定（`~/.config/cmux/cmux.json`）— ターミナル内`open`の横取りを無効化しFinicky経由に統一。変更後は`cmux reload-config`で反映

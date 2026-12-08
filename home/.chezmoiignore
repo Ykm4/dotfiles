@@ -10,4 +10,5 @@
 {{ if not (stat (joinPath .chezmoi.sourceDir "work" ".chezmoidata")) }}
 .config/claude/hucom
 .config/claude/hucom/**
+.diagram-design/profiles/client.md
 {{ end }}

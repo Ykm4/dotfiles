@@ -10,7 +10,7 @@ chezmoi が素のファイルを実プロファイルへ直接配る形にした
 - 既定プロファイル（自社アカウント）は Claude Code 本来の `~/.claude` で、`CLAUDE_CONFIG_DIR` を設定しない。
   GUI や新しいタブから起動しても同じプロファイルになる（2026-10-19 に `~/.config/claude/hucom-system` から移した）。
 - 取引先は公式の方式（アカウントごとに `CLAUDE_CONFIG_DIR` を分ける）で、取引先の作業ツリーだけ client-dotfiles が配る
-  mise.toml（`~/work/client/.mise.toml`・`~/work/hucom/mise.toml`）の `[env]` が `~/.config/claude/<プロファイル>` を指す。
+  mise.toml（`~/work/<取引先>/.mise.toml`・`~/work/hucom/mise.toml`）の `[env]` が `~/.config/claude/<プロファイル>` を指す。
 - settings.json は基底 1 つ（`home/.chezmoitemplates/claude/settings.json.tmpl`）に、プロファイルごとの
   差分 JSON を重ねて配る。差分に書くのは plugins・marketplaces・autoMode だけで、共通の permissions・hooks・
   statusLine・sandbox は基底 1 か所の修正で 3 プロファイルに届く。
