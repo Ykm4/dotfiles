@@ -1,8 +1,11 @@
 Include ~/.colima/ssh_config
 
-# 作業ごとの設定（別の chezmoi ソースが配る）。Host * より前に読むので、ここで IdentityAgent を指定した Host はそちらが優先される（ssh は最初に得た値を使う）
+# 作業ごとの設定は別の chezmoi ソースが配る。
+# ssh は最初に得た値を使う。
+# config.d は Host * より前に読むので、config.d で IdentityAgent を指定した Host にはその指定が優先される。
 Include config.d/*
 
-# 既定の SSH エージェントは 1Password。config.d で指定の無いホストは、1Password が保持する鍵を使う
+# 既定の SSH エージェントは 1Password。
+# config.d で IdentityAgent を指定していないホストは、1Password が保持する鍵を使う。
 Host *
   IdentityAgent "~/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock"
