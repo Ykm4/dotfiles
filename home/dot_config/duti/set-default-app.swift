@@ -1,5 +1,5 @@
 // duti が error -50 で替えられない拡張子（アプリが種類を宣言していない .toml や .go など）を、NSWorkspace の API で既定のアプリに向ける。
-// 使い方: swift set-default-app.swift <bundle id> <拡張子>...
+// 使い方: swift set-default-app.swift <bundle id> <拡張子または UTI>...（. を含むものは UTI として扱う）
 import AppKit
 import UniformTypeIdentifiers
 
@@ -11,7 +11,7 @@ guard args.count >= 2, let app = NSWorkspace.shared.urlForApplication(withBundle
 var failed = false
 let group = DispatchGroup()
 for ext in args.dropFirst() {
-  guard let type = UTType(filenameExtension: ext) else { print("\(ext): 種類を得られない"); failed = true; continue }
+  guard let type = ext.contains(".") ? UTType(ext) : UTType(filenameExtension: ext) else { print("\(ext): 種類を得られない"); failed = true; continue }
   // すでに目的のアプリで開く拡張子は飛ばす。設定し直すたびに、macOS が確認のポップアップを出すことがあるため。
   if let current = NSWorkspace.shared.urlForApplication(toOpen: type), Bundle(url: current)?.bundleIdentifier == args[0] { continue }
   group.enter()
