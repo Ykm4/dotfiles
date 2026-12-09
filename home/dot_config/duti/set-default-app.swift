@@ -12,6 +12,8 @@ var failed = false
 let group = DispatchGroup()
 for ext in args.dropFirst() {
   guard let type = UTType(filenameExtension: ext) else { print("\(ext): 種類を得られない"); failed = true; continue }
+  // すでに目的のアプリで開く拡張子は飛ばす。設定し直すたびに、macOS が確認のポップアップを出すことがあるため。
+  if let current = NSWorkspace.shared.urlForApplication(toOpen: type), Bundle(url: current)?.bundleIdentifier == args[0] { continue }
   group.enter()
   NSWorkspace.shared.setDefaultApplication(at: app, toOpen: type) { error in
     if let error { print("\(ext): \(error.localizedDescription)"); failed = true }
