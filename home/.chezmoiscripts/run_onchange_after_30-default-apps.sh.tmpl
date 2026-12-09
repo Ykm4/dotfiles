@@ -1,5 +1,10 @@
 #!/bin/bash
 # duti settings hash: {{ include "dot_config/duti/settings" | sha256sum }}
+# set-default-app hash: {{ include "dot_config/duti/set-default-app.swift" | sha256sum }}
 set -eu
 eval "$(/opt/homebrew/bin/brew shellenv)"
-duti "$HOME/.config/duti/settings"
+# duti は、アプリが宣言していない拡張子で error -50 を出すが、ほかの行は設定するので、失敗しても続ける。
+duti "$HOME/.config/duti/settings" || true
+# Zed に向ける拡張子（役割が all の行）は、NSWorkspace の API でも設定し直す。duti で替えられなかったものも、確認ダイアログなしで替わる。
+awk '$1 == "dev.zed.Zed" && $2 ~ /^\./ && $3 == "all" { print substr($2, 2) }' "$HOME/.config/duti/settings" \
+  | xargs swift "$HOME/.config/duti/set-default-app.swift" dev.zed.Zed
