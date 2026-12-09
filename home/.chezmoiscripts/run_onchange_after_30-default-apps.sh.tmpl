@@ -3,9 +3,8 @@
 # set-default-app hash: {{ include "dot_config/duti/set-default-app.swift" | sha256sum }}
 set -eu
 eval "$(/opt/homebrew/bin/brew shellenv)"
-# 役割が all 以外の行（.html を Zed で編集する指定など）だけを duti で設定する。
-# 役割が all の行は下の Swift で設定する。duti は設定済みの行も毎回設定し直し、そのたびに macOS が確認のポップアップを出すことがあるため。
-awk '$3 != "all"' "$HOME/.config/duti/settings" | duti
+# 関連付けは duti では設定しない。duti は設定済みの行も毎回設定し直し、そのたびに macOS が確認のポップアップを出す。
+# .html を Zed の editor にする指定は、macOS が既定のブラウザを Zed に替える確認を出したので外した。ブラウザが扱う種類（.html・http など）はここで扱わない。
 # Zed に向ける行（役割が all）は Swift で設定する。拡張子は先頭の . を外して渡し、UTI はそのまま渡す。すでに Zed で開くものは飛ばす。
 awk '$1 == "dev.zed.Zed" && $3 == "all" { print ($2 ~ /^\./ ? substr($2, 2) : $2) }' "$HOME/.config/duti/settings" \
   | xargs swift "$HOME/.config/duti/set-default-app.swift" dev.zed.Zed
