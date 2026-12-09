@@ -8,7 +8,7 @@
 	email = ykum4suke@gmail.com
 	signingkey = ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPAnTxCnV0LEohWxHFJqNLT5rG0Xy3B989xHCT7bapRz
 [core]
-	editor = vim -c \"set fenc=utf-8\"
+	editor = zed --wait
 	ignorecase = false
 	quotepath = false
 [pull]

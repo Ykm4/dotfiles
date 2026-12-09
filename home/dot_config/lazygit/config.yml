@@ -13,8 +13,8 @@ git:
     # コミット本文の 72 桁での機械折返しを無効化する（日本語の本文が文の途中で切られるため）
     autoWrapCommitMessage: false
 os:
-  # e キーでのファイル編集を VS Code で開く（未指定だと core.editor の vim に推測される）
-  editPreset: "vscode"
+  # e キーでのファイル編集を Zed で開く（未指定だと core.editor から推測される）
+  editPreset: "zed"
 update:
   # 更新は brew で管理するため、アプリ内のアップデート確認を無効化する
   method: "never"
