@@ -38,9 +38,7 @@ fi
 if [ -n "${GEMINI_KEY_FILE:-}" ]; then
   pair="${GEMINI_KEY_VAR:-GEMINI_API_KEY}|${GEMINI_KEY_FILE}"
   case "$pair" in
-{{- $client := dict }}
-{{- if hasKey . "clientSecretsLedger" }}{{ $client = .clientSecretsLedger }}{{ end }}
-{{- $ledger := merge (dict) .secretsLedger $client }}
+{{- $ledger := .secretsLedger }}
 {{- range $prof, $svcs := $ledger }}
 {{- if hasKey $svcs "gemini" }}
 {{- range (index $svcs "gemini").vars }}

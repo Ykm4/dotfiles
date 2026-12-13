@@ -1,15 +1,13 @@
 {{- /*
   Claude Code の MCP headersHelper を秘密台帳から生成する共通テンプレート。
   呼び出し側: {{ includeTemplate "secrets-headers-helper.sh" (dict "profile" "<プロファイル>" "service" "<サービス>" "root" .) }}
-  台帳: secretsLedger（公開側）+ clientSecretsLedger（client-dotfiles）を連結して読む。
+  台帳: .chezmoidata/secrets-ledger.toml の secretsLedger を読む。
   契約: Claude Code が MCP 接続・再接続時に実行し、stdout の JSON（ヘッダ名→値）を使う。
   "output" "value" を渡すと JSON ではなくヘッダの値だけを出す（pnpm の tokenHelper 用）。
   秘密は ~/.config/secrets/claude/<プロファイル>.env（生の KEY=VALUE・0600）から行単位で読む。
   値を stdout 以外（stderr 含む）へ出さない。失敗時は値を含まない診断で非0終了（fail-closed）。
 */ -}}
-{{- $client := dict -}}
-{{- if hasKey .root "clientSecretsLedger" }}{{ $client = .root.clientSecretsLedger }}{{ end -}}
-{{- $ledger := merge (dict) .root.secretsLedger $client -}}
+{{- $ledger := .root.secretsLedger -}}
 {{- $entry := index (index $ledger .profile) .service -}}
 {{- $h := $entry.header -}}
 {{- /* 台帳のレンダリング時検証: scheme は "" か "Bearer " のみ、header.var は vars に存在すること */ -}}

@@ -1,11 +1,9 @@
 {{- /*
-  Claude Code の settings.json の基底（全プロファイル共通）。
-  各プロファイルの modify_private_settings.json が claude/render-settings 経由でこれを読み、差分 JSON を重ねる。
-  変更はこのファイル 1 か所で 3 プロファイルに届く。sandbox.credentials.envVars だけは秘密台帳から起こす。
+  Claude Code の settings.json の基底。
+  既定プロファイル（~/.claude）の modify_private_settings.json が claude/render-settings 経由でこれを読み、差分 JSON を重ねる。
+  取引先の作業ツリーは、それぞれの dotfiles が自前の基底を持つ。sandbox.credentials.envVars だけは秘密台帳から起こす。
 */ -}}
-{{- $client := dict -}}
-{{- if hasKey . "clientSecretsLedger" }}{{ $client = .clientSecretsLedger }}{{ end -}}
-{{- $ledger := merge (dict) .secretsLedger $client -}}
+{{- $ledger := .secretsLedger -}}
 {{- $names := list -}}
 {{- range $p, $svcs := $ledger }}{{ range $svc, $s := $svcs }}{{ range $s.vars }}{{ $names = append $names .name }}{{ end }}{{ end }}{{ end -}}
 {{- $envVars := list -}}

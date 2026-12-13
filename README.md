@@ -46,7 +46,7 @@ chezmoi apply                                                # [3] 再適用で�
 
 - `gh auth login`と、プロファイルごとの`mise google:auth <profile>`を実行する。gcloudの資格情報は`google:gcloud`が都度渡すため`gcloud auth login`は使わない。
 - `~/.zshrc.local`を旧マシンから手動で移送する（chezmoi管理外のローカル拡張）。
-- 取引先スコープの設定は、1Passwordの取引先用Vaultから`op read`で手動復元する。
+- 取引先の作業ツリーの設定は、取引先ごとの dotfiles（別の chezmoi ソース）で配る。
 - Claude Codeの非公開設定（`CLAUDE.md`・`settings.json`・一部skills）をprivateリポジトリから復元する。
 
   ```bash

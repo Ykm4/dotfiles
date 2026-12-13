@@ -1,7 +1,9 @@
 # Claude Code マルチプロファイル運用
 
 作業ディレクトリに応じて Claude Code の設定・履歴・MCP・プラグイン・認証を
-既定（自社）/ hucom / client の 3 プロファイルへ切り替える仕組みの運用手順。
+プロファイルへ切り替える仕組みの運用手順。この dotfiles が配るのは既定（自社）のプロファイルだけである。
+2026-12-14 に、取引先のプロファイルは取引先ごとの dotfiles（作業ツリーの配下に置く、別の chezmoi ソース）が
+すべてを持つ形に分けた。共通の層は持たず、重複を許す。
 2026-10-18 に宣言 toml からの生成層（中間層・専用インストーラー・リンク配布）を撤去し、
 chezmoi が素のファイルを実プロファイルへ直接配る形にした。
 
@@ -9,24 +11,20 @@ chezmoi が素のファイルを実プロファイルへ直接配る形にした
 
 - 既定プロファイル（自社アカウント）は Claude Code 本来の `~/.claude` で、`CLAUDE_CONFIG_DIR` を設定しない。
   GUI や新しいタブから起動しても同じプロファイルになる（2026-10-19 に `~/.config/claude/hucom-system` から移した）。
-- 取引先は公式の方式（アカウントごとに `CLAUDE_CONFIG_DIR` を分ける）で、取引先の作業ツリーだけ client-dotfiles が配る
-  mise.toml（`~/work/<取引先>/.mise.toml`・`~/work/hucom/mise.toml`）の `[env]` が `~/.config/claude/<プロファイル>` を指す。
-- settings.json は基底 1 つ（`home/.chezmoitemplates/claude/settings.json.tmpl`）に、プロファイルごとの
-  差分 JSON を重ねて配る。差分に書くのは plugins・marketplaces・autoMode だけで、共通の permissions・hooks・
-  statusLine・sandbox は基底 1 か所の修正で 3 プロファイルに届く。
-  - 既定: `home/.chezmoitemplates/claude/default.extra.json`
-  - 取引先: client-dotfiles の `<取引先>/.chezmoitemplates/<取引先>/settings-extra.json`
-    （取引先名を含む marketplace 名や autoMode の説明文は公開側に書けないため）
+- 取引先は公式の方式（アカウントごとに `CLAUDE_CONFIG_DIR` を分ける）で、取引先の作業ツリーの mise.toml
+  （取引先の dotfiles が配る）の `[env]` が `~/.config/claude/<プロファイル>` を指す。
+  取引先の dotfiles は、settings.json の基底・rules・keybindings・hooks のスクリプト・statusline・秘密台帳・
+  firecrawl のラッパー・MCP 登録をすべて自前で持ち、この dotfiles の配布物を参照しない。
+- settings.json は基底（`home/.chezmoitemplates/claude/settings.json.tmpl`）に差分 JSON
+  （`home/.chezmoitemplates/claude/default.extra.json`）を重ねて配る。差分に書くのは plugins・marketplaces・autoMode だけである。
   - 描画は `home/.chezmoitemplates/claude/render-settings`。差分は非空の値で基底を上書きし、
     配列は丸ごと置換する。false や空の値では基底を消せない（消したい項目は基底から外す）
   - `/model` で選んだ `model`・`modelSettings` は配備先の値を保つ（chezmoi の modify テンプレート）
-- プロファイルごとの実ファイルは既定が `home/private_dot_claude/`、取引先が `home/dot_config/claude/private_<プロファイル>/`
-  （`private_` が配備先ディレクトリを 0700 にする）にある
-  （`modify_private_settings.json`・`CLAUDE.md`・`rules` と `keybindings.json` の symlink）。
-  共通の rules・keybindings・scripts・statusline・自作 skills は `home/dot_config/claude/_shared/`。
+- 既定プロファイルの実ファイルは `home/private_dot_claude/` にある。
+  rules・keybindings・scripts・statusline・自作 skills の実体は `home/dot_config/claude/_shared/`。
 - autoMode の `environment`（分類器に渡す信頼先の説明）は User か Managed スコープにしか置けないため、
   リポジトリ固有の内容でも各プロファイルの差分に書く。
-- 配備先（`~/.claude` と `~/.config/claude/<プロファイル>` の CLAUDE.md・settings.json・rules・keybindings.json）は直接
+- 配備先（`~/.claude` の CLAUDE.md・settings.json・rules・keybindings.json）は直接
   編集しない。settings.json の PreToolUse hook（`_shared/scripts/deny-generated-config-edit.sh`）が拒否する。
 - 本体に任せるもの: ログイン（`/login`）、MCP の OAuth（`claude mcp login`）、プラグインのダウンロード、
   履歴・状態（`.claude.json`）。これらは dotfiles に持たない。
@@ -34,37 +32,26 @@ chezmoi が素のファイルを実プロファイルへ直接配る形にした
 
 ## 取引先プロファイルの増やし方
 
-1. `home/dot_config/claude/private_<名前>/` に `modify_private_settings.json`（既存をコピーし、差分 JSON のパスを変える）、
-   `CLAUDE.md`、`symlink_rules.tmpl`、`symlink_keybindings.json.tmpl` を置く。
-2. client-dotfiles に `<取引先>/.chezmoitemplates/<取引先>/settings-extra.json` を置く
-   （plugins・marketplaces・autoMode だけ）。
-3. 取引先の作業ツリーの mise.toml（client-dotfiles）の `[env]` に `CLAUDE_CONFIG_DIR` を書き、
-   `claude:restore` タスクに MCP 登録を書く。direnv の `.envrc` には書かない
-   （2026-10-07 に direnv のフックの不具合で、新しいタブで起動した Claude が既定で動いた）。
-4. 秘密が要るなら client-dotfiles の `clientSecretsLedger` と `home/dot_config/private_secrets/claude/` の
-   env・helper テンプレートを足す。
-5. `chezmoi apply` → そのディレクトリで `/login` → `mise run claude:restore`。
-
-公開側には取引先名を書かない。対象ディレクトリとの対応は非公開側（`_private/notes/profile-mapping.md`）で解決する。
+取引先ごとに、作業ツリーの配下へ別の chezmoi ソース（非公開リポジトリ）を置き、専用の設定ファイル
+（`~/.config/chezmoi-<名前>/chezmoi.toml`）で配る。この dotfiles には何も足さない。
+配布先は `~/.config/claude/<プロファイル>/`・`~/.config/secrets/claude/<プロファイル>.env`・作業ツリーの mise.toml などで、
+この dotfiles の配布先と重ねない。公開側には取引先名を書かない。
 
 ## MCP の登録
 
 - 登録は各プロファイルの `claude:restore` タスクが行う（存在保証のみ。名前が一致すれば URL やヘッダの差異は見ない）。
   自社分は `home/dot_config/mise/tasks/claude/executable_restore`、取引先分は各作業ツリーの mise.toml にあり、
-  その配下では mise が取引先のタスクを優先する。1 件ずつの登録は `~/.local/libexec/claude-mcp-ensure` が担う。
+  その配下では mise が取引先のタスクを優先する（取引先は自前の `claude-mcp-ensure` を使う）。1 件ずつの登録は `~/.local/libexec/claude-mcp-ensure` が担う。
 - `mise run claude:restore -- --check` で、登録せずに不足だけを検査できる。
 - API キー型は headersHelper 付きで登録し、値はどこにも書かない。URL 自体が秘密の MCP は
   登録時だけ 0600 の env ファイルから読む。OAuth 型（`claude-mcp-ensure oauth`）はクライアント ID が公開値なので直書きし、
   初回に `claude mcp login <名前>` で認証する。
-- 取引先向けの local スコープのプラグインは宣言の外にある。入れ直しの手順は `_private/notes/new-machine.md` を参照する。
 
 ## シークレットの供給（API キー等）
 
 秘密はシェル環境に常在させない（2026-08 の API キー露出インシデント対応で再設計）。
 
-- 正本は秘密台帳。自分・自社は `home/.chezmoidata/secrets-ledger.toml`（公開）、
-  取引先は client-dotfiles の `.chezmoidata` にある `clientSecretsLedger` で、
-  テンプレートが両辞書を連結する。
+- 正本は秘密台帳 `home/.chezmoidata/secrets-ledger.toml`（公開）。取引先の秘密は取引先の dotfiles の台帳にある。
 - chezmoi apply が 1Password から値を読み、`~/.config/secrets/claude/<profile>.env`
   （0600・生の KEY=VALUE）を生成する。op が動くのは apply のときだけで、実行時には呼ばない。
 - MCP は headersHelper（`~/.config/secrets/claude/helpers/<profile>-<service>.sh`）が
@@ -166,7 +153,6 @@ CLAUDE_CONFIG_DIR=<dir> claude auth status            # 取引先プロファイ
 ## 新マシンでの復元順
 
 1. このリポジトリを clone して chezmoi を初期化する
-   （`home/work/` の非公開 submodule も取得されるため GitHub 認証が要る）
 2. `~/.config/claude/_private` に非公開共通層リポジトリを clone する
 3. 作業リポジトリを clone する
 4. `chezmoi apply` する（実プロファイルの settings.json・CLAUDE.md・rules・keybindings.json、
@@ -176,4 +162,4 @@ CLAUDE_CONFIG_DIR=<dir> claude auth status            # 取引先プロファイ
    `bun install` で復元し、各プロファイルの `skills/` にリンクを張る
 6. `mise trust` を実行する
 7. 各プロファイルの作業ディレクトリで `/login` し、`mise run claude:restore` を実行する
-8. 取引先向け local スコープのプラグインは `_private/notes/new-machine.md` の手順で入れ直す
+8. 取引先の作業ツリーは、それぞれの dotfiles の README の手順で配る

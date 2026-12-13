@@ -1,0 +1,29 @@
+# hucom-system 傘ディレクトリ - プロファイル切替と共通ツールの定義
+# ~/work/hucom-system/ 配下（company モノレポ・claude-plugins 等）全体に効く。
+# 方針: 再現性より追従性を優先（1 人運用のため latest で受ける）
+
+[tools]
+# bun は global（~/.config/mise/config.toml）の latest に委ねる。ここで同値を宣言しても
+# 解決先は同じで、global と project の二重管理になるだけである。
+# gh は brew 管理とする（公式ドキュメントが macOS は Homebrew を推奨し、formula を公式サポートと明記）。
+# ここで宣言すると mise が shim を作り、この配下の外では解決できない shim が /opt/homebrew/bin/gh を覆う。
+# Homebrew の attestation 検証は sanitize した PATH で gh を呼ぶため、2026-09-04 に brew upgrade が止まった。
+
+[env]
+# この配下では gws CLI・gcloud をまとめて hucom-system プロファイルに向ける（Claude Code は既定の ~/.claude をそのまま使う）。
+# gws と gcloud は元々 hucom-system が既定なので、ここでの指定は対応を明示するためのものである。
+# gcloud は CLOUDSDK_CONFIG で設定ディレクトリごと分け、資格情報も並列作業もプロファイル単位にする（gws と同じ構造）。
+GOOGLE_WORKSPACE_CLI_CONFIG_DIR = "{{ env.HOME }}/.config/gws/hucom-system"
+CLOUDSDK_CONFIG = "{{ env.HOME }}/.config/gcloud/hucom-system"
+CLOUDSDK_ACTIVE_CONFIG_NAME = "hucom-system"
+# Gemini CLI も同じ流儀でプロファイル単位に分ける。GEMINI_CLI_HOME に指定したパスの直下へ
+# .gemini が作られ、設定・履歴・認証情報がそこへ隔離される。
+# 未設定時の既定は ~/.gemini で、personal プロファイルがそれをそのまま使う。
+GEMINI_CLI_HOME = "{{ env.HOME }}/.config/gemini/hucom-system"
+# firecrawl CLI と video:summarize を hucom-system の鍵ファイルへ向ける。
+# 値そのものは環境に置かず、鍵ファイルのパスと変数名だけを置く
+# （keywrap ラッパー・タスクが実行の瞬間に行単位で読む。2026-08-30 露出インシデント対応）。
+FIRECRAWL_KEY_FILE = "{{ env.HOME }}/.config/secrets/claude/hucom-system.env"
+FIRECRAWL_KEY_VAR = "FIRECRAWL_API_KEY_HUCOM_SYSTEM"
+GEMINI_KEY_FILE = "{{ env.HOME }}/.config/secrets/claude/hucom-system.env"
+GEMINI_KEY_VAR = "GEMINI_API_KEY_HUCOM_SYSTEM"
