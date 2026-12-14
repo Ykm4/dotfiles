@@ -33,6 +33,3 @@
 ; dotfiles のコミットは署名しない。席を外していても 1Password の承認なしでコミットできるようにするため。
 [includeIf "gitdir/i:~/dotfiles/"]
 	path = ~/.config/git/config.d/dotfiles
-; 移動中の一時的な条件。~/dotfiles へ移したら消す。
-[includeIf "gitdir/i:~/other/dotfiles/"]
-	path = ~/.config/git/config.d/dotfiles
