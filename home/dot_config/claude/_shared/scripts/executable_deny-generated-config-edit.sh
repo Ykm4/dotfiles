@@ -11,7 +11,7 @@ INPUT=$(cat || true)
 FILE_PATH=$(jq -r '.tool_input.file_path // .tool_input.notebook_path // empty' <<< "$INPUT")
 [ -z "$FILE_PATH" ] && exit 0
 
-REASON='このファイルは dotfiles が配る配布物なので直接編集しない。settings.json は基底 ~/other/dotfiles/home/.chezmoitemplates/claude/settings.json.tmpl と default.extra.json、CLAUDE.md は home/private_dot_claude/、rules・keybindings・scripts は home/dot_config/claude/_shared/ を編集し、chezmoi apply で配備する。'
+REASON='このファイルは dotfiles が配る配布物なので直接編集しない。settings.json は基底 ~/dotfiles/home/.chezmoitemplates/claude/settings.json.tmpl と default.extra.json、CLAUDE.md は home/private_dot_claude/、rules・keybindings・scripts は home/dot_config/claude/_shared/ を編集し、chezmoi apply で配備する。'
 
 deny() {
   jq -n --arg reason "$REASON" \

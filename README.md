@@ -7,7 +7,7 @@ macOS開発環境の設定を[chezmoi](https://www.chezmoi.io/)で管理する�
 
 ```bash
 xcode-select --install                                       # [0] git (CLT)
-sh -c "$(curl -fsLS get.chezmoi.io)" -- init --source "$HOME/other/dotfiles" --apply Ykm4   # [1] chezmoi 導入 + 初回適用
+sh -c "$(curl -fsLS get.chezmoi.io)" -- init --source "$HOME/dotfiles" --apply Ykm4   # [1] chezmoi 導入 + 初回適用
 # 初回は1Password未サインインのため`[ensure-prereqs]`のエラーで意図的に中断する。[2]のサインイン後に再実行すれば適用される。
 # [2] 1Password アプリにサインインし、設定 > 開発者 > CLI 連携を有効化
 chezmoi apply                                                # [3] 再適用で完了
@@ -18,7 +18,7 @@ chezmoi apply                                                # [3] 再適用で�
 ## Layout
 
 - `.chezmoiroot` — source rootは`home/`
-- ソースリポジトリの実体は`~/other/dotfiles`（`sourceDir`設定で明示）
+- ソースリポジトリの実体は`~/dotfiles`（`sourceDir`設定で明示）
 - `scripts/ensure-prereqs.sh` — `hooks.read-source-state.pre`から毎回実行（Homebrew/1Passwordの導入と認証検査）
 - `home/.chezmoiscripts/` — `run_onchange`スクリプト（brew bundle/mise install/duti/入力ソース）
 

@@ -61,7 +61,7 @@ Brewfileに直接宣言する。Homebrew 6の`brew bundle install`は、宣言�
 手動で行う場合も同じ手順でよい。
 
 ```bash
-bash ~/other/dotfiles/home/.chezmoiscripts/run_after_90-gcloud-install.sh
+bash ~/dotfiles/home/.chezmoiscripts/run_after_90-gcloud-install.sh
 ```
 
 導入後、プロファイルごとに認証する。
@@ -97,7 +97,7 @@ configuration・認証情報・virtenvは維持される。
 
 ```bash
 mv ~/.local/share/google-cloud-sdk ~/.local/share/google-cloud-sdk.broken
-bash ~/other/dotfiles/home/.chezmoiscripts/run_after_90-gcloud-install.sh
+bash ~/dotfiles/home/.chezmoiscripts/run_after_90-gcloud-install.sh
 ```
 
 ## 参考
