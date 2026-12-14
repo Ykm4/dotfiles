@@ -82,6 +82,8 @@ cask "1password-cli"
 cask "android-studio"
 # Chromium based browser
 cask "arc"
+# 取引先の秘密と ssh 鍵の保管（取引先の dotfiles が bw で読む）
+cask "bitwarden"
 # Anthropic's official Claude AI desktop app
 cask "claude"
 # Ghostty-based terminal with vertical tabs and notifications for AI coding agents
@@ -103,5 +105,7 @@ cask "google-japanese-ime"
 cask "nosql-workbench"
 # Control your tools with a few keystrokes
 cask "raycast"
+# Team communication and collaboration software
+cask "slack"
 # High-performance, multiplayer code editor
 cask "zed"
