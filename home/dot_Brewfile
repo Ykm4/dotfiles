@@ -99,6 +99,8 @@ cask "font-monaspace"
 cask "ghostty"
 # Japanese input software
 cask "google-japanese-ime"
+# App to write, plan, collaborate, and get organised
+cask "notion"
 # Control your tools with a few keystrokes
 cask "raycast"
 # Team communication and collaboration software
