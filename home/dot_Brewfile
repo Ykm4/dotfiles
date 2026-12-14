@@ -101,8 +101,6 @@ cask "font-monaspace"
 cask "ghostty"
 # Japanese input software
 cask "google-japanese-ime"
-# Client-side GUI application for modern database development and operations
-cask "nosql-workbench"
 # Control your tools with a few keystrokes
 cask "raycast"
 # Team communication and collaboration software
