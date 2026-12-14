@@ -78,8 +78,6 @@ brew "uv"
 cask "1password"
 # Command-line interface for 1Password
 cask "1password-cli"
-# Tools for building Android applications
-cask "android-studio"
 # Chromium based browser
 cask "arc"
 # 取引先の秘密と ssh 鍵の保管（取引先の dotfiles が bw で読む）
