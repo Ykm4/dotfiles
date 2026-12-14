@@ -20,12 +20,12 @@ chezmoi が素のファイルを実プロファイルへ直接配る形にした
   - 描画は `home/.chezmoitemplates/claude/render-settings`。差分は非空の値で基底を上書きし、
     配列は丸ごと置換する。false や空の値では基底を消せない（消したい項目は基底から外す）
   - `/model` で選んだ `model`・`modelSettings` は配備先の値を保つ（chezmoi の modify テンプレート）
-- 既定プロファイルの実ファイルは `home/private_dot_claude/` にある。
-  rules・keybindings・scripts・statusline・自作 skills の実体は `home/dot_config/claude/_shared/`。
+- 既定プロファイルの実ファイル（CLAUDE.md・rules・keybindings・scripts・statusline）は `home/private_dot_claude/` にある。
+- ~/.claude の CLAUDE.md と rules は、取引先の作業ツリーでも親フォルダの設定として読まれる。どこで読まれても困らない内容だけを置く。
 - autoMode の `environment`（分類器に渡す信頼先の説明）は User か Managed スコープにしか置けないため、
   リポジトリ固有の内容でも各プロファイルの差分に書く。
-- 配備先（`~/.claude` の CLAUDE.md・settings.json・rules・keybindings.json）は直接
-  編集しない。settings.json の PreToolUse hook（`_shared/scripts/deny-generated-config-edit.sh`）が拒否する。
+- 配備先（`~/.claude` の CLAUDE.md・settings.json・rules・keybindings.json・scripts・statusline.ts）は直接
+  編集しない。settings.json の PreToolUse hook（`~/.claude/scripts/deny-generated-config-edit.sh`）が拒否する。
 - 本体に任せるもの: ログイン（`/login`）、MCP の OAuth（`claude mcp login`）、プラグインのダウンロード、
   履歴・状態（`.claude.json`）。これらは dotfiles に持たない。
 - personal は 2026-10-18 に廃止した。旧 `~/.claude` と `~/.claude.json` は `~/.config/claude/personal-retired/` に退避してあり、dotfiles からは触らない。
@@ -123,7 +123,7 @@ chezmoi が素のファイルを実プロファイルへ直接配る形にした
 
 ## 配備の流れ
 
-1. 正本を編集する（基底・差分・CLAUDE.md・`_shared/`）。
+1. 正本を編集する（基底・差分・`home/private_dot_claude/`）。
 2. `chezmoi apply -v` を 1 回実行する。settings.json は実行中の Claude にも再読込される
    （permissions・hooks・env）。`model` など起動時に読むキーだけは再起動が要る。
    apply 前の `chezmoi diff` は、配備先で `/plugin` や `/model` が書いた未回収の変更を見るために使う。
@@ -132,9 +132,8 @@ chezmoi が素のファイルを実プロファイルへ直接配る形にした
 
 ## 共通スキルの足し方
 
-- 公開できるスキルは `~/.config/claude/_shared/skills/`（chezmoi 管理）、
-  公開できないスキルは `~/.config/claude/_private/skills/`（非公開リポジトリ）、
-  外部のスキルは `~/.agents/skills/`（Skillsfile から `npx skills` で復元）に置く。
+- 自作のスキルは置かない（2026-12 に使っていないものを整理した）。
+- 外部のスキルは `~/.agents/skills/`（Skillsfile から `npx skills` で復元）に置く。
 - 各プロファイルの `skills/` ディレクトリはランタイム領域で、スキルごとのシンボリックリンクを持つ。
   新しいスキルは `ln -s <実体> ~/.config/claude/<プロファイル>/skills/<名前>` で使うプロファイルに足す
   （Claude Code はシンボリックリンクのスキルを実体から読む）。
@@ -153,7 +152,7 @@ CLAUDE_CONFIG_DIR=<dir> claude auth status            # 取引先プロファイ
 ## 新マシンでの復元順
 
 1. このリポジトリを clone して chezmoi を初期化する
-2. `~/.config/claude/_private` に非公開共通層リポジトリを clone する
+2. `~/.config/claude/_private` に非公開のメモのリポジトリを clone する（任意）
 3. 作業リポジトリを clone する
 4. `chezmoi apply` する（実プロファイルの settings.json・CLAUDE.md・rules・keybindings.json、
    `~/.config/secrets`、`~/.local/libexec`、`~/.config/mise`、`~/work/` の配置物が揃う）。

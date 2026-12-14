@@ -4,13 +4,13 @@ slug: ykm4
 source-url: none
 created: 2026-08-17
 updated: 2026-08-18
-notes: ~/.config/claude/_shared/rules/design-system.md から生成（明朝・ゴシック・等幅のシステムスタック、深緑アクセント）
+notes: 旧 design-system ルールから生成（明朝・ゴシック・等幅のシステムスタック、深緑アクセント）
 -->
 # Style Guide
 
 **The single source of truth for colors, typography, and tokens.** Every diagram draws from this — not from hex values inlined in other reference files. If you want to change the visual skin of Diagram Design, change this file.
 
-Current skin is the Ykm4 editorial palette — warm off-white paper, dark teal-grey ink, deep-green accent, grey-green muted — onboarded 2026-08-17 from `~/.config/claude/_shared/rules/design-system.md`. Swap these values (or run [`onboarding.md`](onboarding.md)) and every new diagram inherits the new skin without touching any type-specific logic.
+Current skin is the Ykm4 editorial palette — warm off-white paper, dark teal-grey ink, deep-green accent, grey-green muted — onboarded 2026-08-17 from the former design-system rule. Swap these values (or run [`onboarding.md`](onboarding.md)) and every new diagram inherits the new skin without touching any type-specific logic.
 
 To generate your own from a website URL, see [`onboarding.md`](onboarding.md).
 
@@ -35,7 +35,7 @@ Every token is referred to by **semantic role**, not by its hex value. Type refe
 | `accent-tint` | Fill for accent-bordered boxes | `rgba(47,111,78,0.08)` | `rgba(116,187,149,0.10)` |
 | `link` | HTTP/API calls, external arrows | `#2e5aa8` | `#6a95d8` |
 
-> **Brand palette source:** this skin maps to Ykm4's design system (`~/.config/claude/_shared/rules/design-system.md`) — `ink #1c2b2d`, `ink-soft #52625f`, `ink-faint #636f6b`, `paper #fbfaf6`, `sunk #f2f1ea`, `rule #d8ded4`, `accent #2f6f4e` (dark variants from the same table). The `rule-solid` and `accent-tint` tokens are derived (ink/accent at opacity); `link` keeps the shipped blue because the source system defines no link color and its `alert #a63a2b` carries a warning meaning. AA contrast on light paper: ink 14.0, muted 6.1, soft 5.0, accent 5.7.
+> **Brand palette source:** this skin maps to Ykm4's design system (formerly a Claude rule, now retired) — `ink #1c2b2d`, `ink-soft #52625f`, `ink-faint #636f6b`, `paper #fbfaf6`, `sunk #f2f1ea`, `rule #d8ded4`, `accent #2f6f4e` (dark variants from the same table). The `rule-solid` and `accent-tint` tokens are derived (ink/accent at opacity); `link` keeps the shipped blue because the source system defines no link color and its `alert #a63a2b` carries a warning meaning. AA contrast on light paper: ink 14.0, muted 6.1, soft 5.0, accent 5.7.
 
 > **Note:** The pre-baked example HTML files in `assets/` were built under an earlier skin. Regenerating them against the current `style-guide.md` is a v5.1 task. New diagrams the skill produces will use the tokens above.
 

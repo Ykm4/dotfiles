@@ -9,7 +9,7 @@
 {{- $envVars := list -}}
 {{- range $names | uniq | sortAlpha }}{{ $envVars = append $envVars (dict "name" . "mode" "deny") }}{{ end -}}
 {
-  "cleanupPeriodDays": 20,
+  "cleanupPeriodDays": 3650,
   "env": {
     "ENABLE_CLAUDEAI_MCP_SERVERS": "false",
     "ENABLE_TOOL_SEARCH": "true"
@@ -158,7 +158,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "~/.config/claude/_shared/scripts/cmux-notify.sh",
+            "command": "~/.claude/scripts/cmux-notify.sh",
             "timeout": 10
           }
         ]
@@ -170,7 +170,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "~/.config/claude/_shared/scripts/deny-generated-config-edit.sh",
+            "command": "~/.claude/scripts/deny-generated-config-edit.sh",
             "timeout": 10
           }
         ]
@@ -182,7 +182,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "~/.config/claude/_shared/scripts/cmux-notify.sh",
+            "command": "~/.claude/scripts/cmux-notify.sh",
             "timeout": 10
           }
         ]
@@ -191,7 +191,7 @@
   },
   "statusLine": {
     "type": "command",
-    "command": "bun run ~/.config/claude/_shared/statusline.ts",
+    "command": "bun run ~/.claude/statusline.ts",
     "padding": 2
   },
   "enabledPlugins": {

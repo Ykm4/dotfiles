@@ -1,6 +1,4 @@
 # skills の node_modules はリポジトリに含めない（bun.lock から復元）
-.config/claude/_shared/skills/*/node_modules
-.config/claude/_shared/skills/*/node_modules/**
 
 # Finder のメタデータはソースに紛れ込んでも配備しない
 **/.DS_Store
