@@ -126,6 +126,21 @@ chezmoi が素のファイルを実プロファイルへ直接配る形にした
    未回収の変更は黙って消さず、継続するものは正本へ取り込む。
 3. MCP を足したときは、そのプロファイルの作業ディレクトリで `mise run claude:restore`。
 
+## クラウド環境
+
+クラウド（claude.ai/code と Projects）には `~/.claude` が届かない。claude.ai のクラウド環境の設定画面で、セットアップスクリプトに次を置く。
+
+```bash
+#!/bin/bash
+# 本体は Ykm4/dotfiles の scripts/claude-cloud-setup.sh
+curl -fsSL https://raw.githubusercontent.com/Ykm4/dotfiles/main/scripts/claude-cloud-setup.sh | bash
+exit 0
+```
+
+- 本体は、CLAUDE.md のうちクラウドでも通用する節と rules を、公開している main から `~/.claude/` に置く。
+- セットアップの結果は約 2 日キャッシュされるため、main を直しても新しいセッションに届くまで最長 2 日ほどかかる。
+- harmo の環境は harmo-workspace の `claude-config/cloud-setup.sh` が別に持つ。
+
 ## 共通スキルの足し方
 
 - 自作のスキルは置かない（2026-12 に使っていないものを整理した）。
