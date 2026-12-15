@@ -27,4 +27,10 @@ CLI ツールとタスクは mise で管理している。`npx` ではなく `mi
 
 - スキルを作る・直すときは skill-creator スキルを使い、外部サービスの操作は Anthropic 公式のコネクタ・スキルを使って組む。
 - 外部のプラグイン・MCP・スキルは公式が出しているものだけを使う。
-- Web の調べ物は次の順で道具を使う。検索は Parallel Search の web_search（抜粋で足りれば取りに行かない）。分かっているページは Parallel の web_fetch、数字や条文を一字一句確かめるときは curl などで原文を取る。Parallel が使えないときだけ標準の WebSearch・WebFetch に替える。ボット除けやログインのあるページは Claude in Chrome の hucomsystem。Firecrawl は crawl と map（サイトを丸ごと集める・ページ一覧を出す）だけに使う。
+- Web の調べ物は、次のように道具を使い分ける（手元でもクラウドでも同じ）。
+  - 検索は Parallel Search の web_search を使い、抜粋で答えが確定すればページは取りに行かない。結果が薄いときと使えないときは標準の WebSearch に替える。
+  - ページを読むときは Parallel の web_fetch を使い、取れないときは標準の WebFetch に替える。
+  - 料金のように国や時期で表示が変わるページは WebFetch で読み、通貨と日付を確かめる（Parallel は米国向けの表示や古い内容を返すことがある）。
+  - 数字や条文を一字一句確かめるときは curl などで原文を取る。curl が届かないサイトとクラウドでは、Parallel の web_fetch を full_content で使う。
+  - ボット除けやログインのあるページは Claude in Chrome の hucomsystem を使う。
+  - Firecrawl は使わない。
