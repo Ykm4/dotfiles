@@ -16,7 +16,7 @@ CLI ツールとタスクは mise で管理している。`npx` ではなく `mi
 
 ## Claude Code の設定の置き場
 
-- ~/.claude の CLAUDE.md・settings.json・rules・keybindings.json・scripts は dotfiles が配る配布物なので、直接編集しない（settings.json の PreToolUse hook が拒否する）。正本は `~/dotfiles/home/private_dot_claude/` と、settings.json の基底 `~/dotfiles/home/.chezmoitemplates/claude/settings.json.tmpl` である。
+- ~/.claude の CLAUDE.md・settings.json・rules・keybindings.json・scripts は dotfiles が配る配布物なので、直接編集しない（settings.json の PreToolUse hook が拒否する）。正本は `~/dotfiles/home/private_dot_claude/` にあり、settings.json だけは `~/dotfiles/home/.chezmoitemplates/claude/settings.json.tmpl` である。
 - 配備は対象を絞った `chezmoi apply` で行い、ドリフトは `chezmoi diff` で確かめる。
 - 取引先の作業ツリーでは、その mise.toml の `CLAUDE_CONFIG_DIR` が取引先のプロファイルに切り替え、取引先ごとのリポジトリがその正本になる。
 - 作業フォルダとプロファイルの対応などの非公開のメモは `~/.config/claude/_private/notes/` にある。

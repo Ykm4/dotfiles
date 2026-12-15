@@ -13,17 +13,15 @@ chezmoi が素のファイルを実プロファイルへ直接配る形にした
   GUI や新しいタブから起動しても同じプロファイルになる（2026-10-19 に `~/.config/claude/hucom-system` から移した）。
 - 取引先は公式の方式（アカウントごとに `CLAUDE_CONFIG_DIR` を分ける）で、取引先の作業ツリーの mise.toml
   （取引先の dotfiles が配る）の `[env]` が `~/.config/claude/<プロファイル>` を指す。
-  取引先の dotfiles は、settings.json の基底・rules・keybindings・hooks のスクリプト・statusline・秘密台帳・
+  取引先の dotfiles は、settings.json の正本・rules・keybindings・hooks のスクリプト・statusline・秘密台帳・
   firecrawl のラッパー・MCP 登録をすべて自前で持ち、この dotfiles の配布物を参照しない。
-- settings.json は基底（`home/.chezmoitemplates/claude/settings.json.tmpl`）に差分 JSON
-  （`home/.chezmoitemplates/claude/default.extra.json`）を重ねて配る。差分に書くのは plugins・marketplaces・autoMode だけである。
-  - 描画は `home/.chezmoitemplates/claude/render-settings`。差分は非空の値で基底を上書きし、
-    配列は丸ごと置換する。false や空の値では基底を消せない（消したい項目は基底から外す）
+- settings.json の正本は `home/.chezmoitemplates/claude/settings.json.tmpl` の 1 ファイルで、
+  `home/private_dot_claude/modify_private_settings.json` が描画して配る（2026-12-15 に基底＋差分の 2 層をやめた）。
   - `/model` で選んだ `model`・`modelSettings` は配備先の値を保つ（chezmoi の modify テンプレート）
 - 既定プロファイルの実ファイル（CLAUDE.md・rules・keybindings・scripts・statusline）は `home/private_dot_claude/` にある。
 - ~/.claude の CLAUDE.md と rules は、取引先の作業ツリーでも親フォルダの設定として読まれる。どこで読まれても困らない内容だけを置く。
 - autoMode の `environment`（分類器に渡す信頼先の説明）は User か Managed スコープにしか置けないため、
-  リポジトリ固有の内容でも各プロファイルの差分に書く。
+  リポジトリ固有の内容でも各プロファイルの正本に書く。
 - 配備先（`~/.claude` の CLAUDE.md・settings.json・rules・keybindings.json・scripts・statusline.ts）は直接
   編集しない。settings.json の PreToolUse hook（`~/.claude/scripts/deny-generated-config-edit.sh`）が拒否する。
 - 本体に任せるもの: ログイン（`/login`）、MCP の OAuth（`claude mcp login`）、プラグインのダウンロード、
@@ -65,9 +63,9 @@ chezmoi が素のファイルを実プロファイルへ直接配る形にした
   指定して鍵を注入する（keywrap は使わない）。plugin は `mise codex:restore` が導入する。
 - `.zshenv` は `CLAUDECODE=1` のシェルで台帳の全変数を unset し、MULTIOS を無効化する（保険層）。
 - Claude Code の settings は `~/.config/secrets` の読み取りを deny する。
-  `sandbox.credentials.envVars` の一覧は基底テンプレートが台帳から起こす。
+  `sandbox.credentials.envVars` の一覧は正本のテンプレートが台帳から起こす。
   sandbox は **enabled=false で待機**（2026-08-31、運用影響が大きくユーザー判断で
-  無効化。構成ブロックは検証済みのまま維持しており、基底の enabled を
+  無効化。構成ブロックは検証済みのまま維持しており、正本の enabled を
   true に戻す1行 + apply で再有効化できる）。無効時の残余は
   「Python 等の任意バイナリ経由の秘密ファイル読み取りを permissions.deny では
   塞げない」1点（0600・env 全廃・利用地点供給は据え置き）。
@@ -123,7 +121,7 @@ chezmoi が素のファイルを実プロファイルへ直接配る形にした
 
 ## 配備の流れ
 
-1. 正本を編集する（基底・差分・`home/private_dot_claude/`）。
+1. 正本を編集する（`home/.chezmoitemplates/claude/settings.json.tmpl`・`home/private_dot_claude/`）。
 2. `chezmoi apply -v` を 1 回実行する。settings.json は実行中の Claude にも再読込される
    （permissions・hooks・env）。`model` など起動時に読むキーだけは再起動が要る。
    apply 前の `chezmoi diff` は、配備先で `/plugin` や `/model` が書いた未回収の変更を見るために使う。
