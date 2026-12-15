@@ -7,4 +7,5 @@
   - ページを読むときは Parallel の web_fetch を使い、取れないときは標準の WebFetch に替える。
   - 料金のように国や時期で表示が変わるページは WebFetch で読み、通貨と日付を確かめる（Parallel は米国向けの表示や古い内容を返すことがある）。
   - 数字や条文を一字一句確かめるときは curl などで原文を取る。curl が届かないサイトとクラウドでは、Parallel の web_fetch を full_content で使う。
+  - サイト全体の収集（crawl）とページ一覧（map）、Parallel でも WebFetch でも取れないページの取得（scrape）には Firecrawl を使う。検索には使わない。クレジットは月1,000までなので、crawl はページ数の上限を必ず指定する。
   - ボット除けやログインのあるページは Claude in Chrome の hucomsystem を使う。
