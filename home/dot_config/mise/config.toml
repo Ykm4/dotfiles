@@ -9,15 +9,11 @@
 
 # 秘密をシェル環境に常在させない設計（2026-08-30 API キー露出インシデント対応）。
 # keywrap: 鍵が要る CLI のラッパー置き場。_.path はツールパスより前に来るため、
-# mise 管理の実体（npm:firecrawl-cli 等）より先に解決される。
-# FIRECRAWL_KEY_FILE / FIRECRAWL_KEY_VAR は「鍵ファイルのパスと変数名」だけで値ではない。
-# 既定は hucom-system で、取引先の作業ツリーはそれぞれの mise.toml が自前のラッパーと鍵ファイルを指す。
+# mise 管理の実体より先に解決される。
 [env]
 _.path = ["{{env.HOME}}/.local/libexec/keywrap"]
 # Claude Code の既定プロファイルは ~/.claude（CLAUDE_CONFIG_DIR 未設定。GUI 起動でも同じになる）。
 # 取引先の作業ツリーだけ、その作業ツリーの dotfiles が配る mise.toml が CLAUDE_CONFIG_DIR を設定する。
-FIRECRAWL_KEY_FILE = "{{env.HOME}}/.config/secrets/claude/hucom-system.env"
-FIRECRAWL_KEY_VAR = "FIRECRAWL_API_KEY_HUCOM_SYSTEM"
 # 注意: CLAUDE_CODE_SUBPROCESS_ENV_SCRUB は設定しない。2026-08-31 に「=1 だと
 # Claude Code が settings の permissions.defaultMode: auto を読む前に manual へ
 # 黙って強制する」ことがバイナリ解析で判明し撤去した。サブプロセスからの
@@ -75,12 +71,6 @@ aube = "latest"
 
 # @see https://github.com/vercel-labs/agent-browser
 "npm:agent-browser" = "latest"
-
-# @see https://github.com/firecrawl/cli
-# AIエージェント向けのWeb検索・取得CLI。APIキーは環境変数に常在させず、
-# ~/.local/libexec/keywrap/firecrawl が実行の瞬間に鍵ファイルから読んで実体へ exec する
-# （プロファイル追従は各作業ツリーの FIRECRAWL_KEY_FILE / FIRECRAWL_KEY_VAR が担う）。
-"npm:firecrawl-cli" = "latest"
 
 # @see https://github.com/microsoft/playwright-cli
 "npm:@playwright/cli" = "latest"

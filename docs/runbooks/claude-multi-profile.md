@@ -14,7 +14,7 @@ chezmoi が素のファイルを実プロファイルへ直接配る形にした
 - 取引先は公式の方式（アカウントごとに `CLAUDE_CONFIG_DIR` を分ける）で、取引先の作業ツリーの mise.toml
   （取引先の dotfiles が配る）の `[env]` が `~/.config/claude/<プロファイル>` を指す。
   取引先の dotfiles は、settings.json の正本・rules・keybindings・hooks のスクリプト・statusline・秘密台帳・
-  firecrawl のラッパー・MCP 登録をすべて自前で持ち、この dotfiles の配布物を参照しない。
+  MCP 登録をすべて自前で持ち、この dotfiles の配布物を参照しない。
 - settings.json の正本は `home/.chezmoitemplates/claude/settings.json.tmpl` の 1 ファイルで、
   `home/private_dot_claude/modify_private_settings.json` が描画して配る（2026-12-15 に基底＋差分の 2 層をやめた）。
   - `/model` で選んだ `model`・`modelSettings` は配備先の値を保つ（chezmoi の modify テンプレート）
@@ -100,8 +100,7 @@ chezmoi が素のファイルを実プロファイルへ直接配る形にした
     ツールが自分の設定を読めず壊れたら、まず deny リストとの衝突を疑う。
   - 注意: `credentials.files` の `mode` は deny か mask のみ。無効な値を書くと
     保護層全体が黙って無効化される（実測）。変更時は必ず sentinel 検査で確認する。
-  - sandbox 下ではエージェントからの firecrawl CLI と video:summarize は鍵を読めない。
-    エージェントも firecrawl は CLI で使う（2026-12-15 に MCP 登録をやめた）ため、sandbox を再有効化すると firecrawl は使えなくなる。
+  - sandbox 下ではエージェントからの video:summarize は鍵を読めない。
 - 鍵のローテーション: 1Password の値を更新 → `chezmoi apply`。MCP の再登録は不要
   （headersHelper が次の接続で新しい値を読む）。
 - 検査: `mise claude:secrets-audit` が mise env・新シェル・ファイル権限・helper を、値を表示せずに確認する。検査は1か所でなく、各プロファイルの作業ディレクトリ

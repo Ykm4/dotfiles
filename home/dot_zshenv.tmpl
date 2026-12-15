@@ -57,7 +57,7 @@ export OP_BIOMETRIC_UNLOCK_ENABLED=true
 {{- $ledger := .secretsLedger }}
 {{- $names := list }}
 {{- range $prof, $svcs := $ledger }}{{ range $svc, $s := $svcs }}{{ range $s.vars }}{{ $names = append $names .name }}{{ end }}{{ end }}{{ end }}
-{{- $names = concat $names (list "FIRECRAWL_API_KEY" "GEMINI_API_KEY") | uniq | sortAlpha }}
+{{- $names = concat $names (list "GEMINI_API_KEY") | uniq | sortAlpha }}
 
 # Claude Code のエージェントシェル無害化（2026-08-30 API キー露出インシデント対応）
 # Claude Code の Bash ツールが起動する zsh には CLAUDECODE=1 が継承される。

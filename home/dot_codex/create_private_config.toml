@@ -29,7 +29,6 @@ enabled = false
 # MCP。API キーは http_headers_helper が接続の瞬間に ~/.config/secrets/claude/<プロファイル>.env から生成する
 # （Claude Code の headersHelper と同じスクリプト。出力は「ヘッダ名: 値」の平坦な JSON）。
 # 環境変数にも本ファイルにも値を書かない。helper は chezmoi apply が秘密台帳から生成する。
-# firecrawl は MCP を使わず、keywrap 済みの firecrawl CLI と ~/.agents/skills/firecrawl で賄う。
 # MF クラウド会計 MCP は Codex には入れない。Google Cloud CLI MCP は事前登録 OAuth クライアントの
 # client secret を Codex が扱えないため入れない（gcloud はシェルで使う）。
 [mcp_servers.context7]

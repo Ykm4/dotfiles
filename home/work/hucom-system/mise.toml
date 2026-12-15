@@ -20,10 +20,8 @@ CLOUDSDK_ACTIVE_CONFIG_NAME = "hucom-system"
 # .gemini が作られ、設定・履歴・認証情報がそこへ隔離される。
 # 未設定時の既定は ~/.gemini で、personal プロファイルがそれをそのまま使う。
 GEMINI_CLI_HOME = "{{ env.HOME }}/.config/gemini/hucom-system"
-# firecrawl CLI と video:summarize を hucom-system の鍵ファイルへ向ける。
+# video:summarize を hucom-system の鍵ファイルへ向ける。
 # 値そのものは環境に置かず、鍵ファイルのパスと変数名だけを置く
-# （keywrap ラッパー・タスクが実行の瞬間に行単位で読む。2026-08-30 露出インシデント対応）。
-FIRECRAWL_KEY_FILE = "{{ env.HOME }}/.config/secrets/claude/hucom-system.env"
-FIRECRAWL_KEY_VAR = "FIRECRAWL_API_KEY_HUCOM_SYSTEM"
+# （タスクが実行の瞬間に行単位で読む。2026-08-30 露出インシデント対応）。
 GEMINI_KEY_FILE = "{{ env.HOME }}/.config/secrets/claude/hucom-system.env"
 GEMINI_KEY_VAR = "GEMINI_API_KEY_HUCOM_SYSTEM"
