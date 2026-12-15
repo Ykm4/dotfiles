@@ -15,11 +15,12 @@ chezmoi が素のファイルを実プロファイルへ直接配る形にした
   （取引先の dotfiles が配る）の `[env]` が `~/.config/claude/<プロファイル>` を指す。
   取引先の dotfiles は、settings.json の正本・rules・keybindings・hooks のスクリプト・statusline・秘密台帳・
   MCP 登録をすべて自前で持ち、この dotfiles の配布物を参照しない。
-- settings.json の正本は `home/.chezmoitemplates/claude/settings.json.tmpl` の 1 ファイルで、
-  `home/private_dot_claude/modify_private_settings.json` が描画して配る（2026-12-15 に基底＋差分の 2 層をやめた）。
+- settings.json の正本は `home/private_dot_claude/.settings.json.tmpl` の 1 ファイルで、
+  同じフォルダの `modify_private_settings.json` が描画して配る（2026-12-15 に基底＋差分の 2 層をやめた）。
   - `/model` で選んだ `model`・`modelSettings` は配備先の値を保つ（chezmoi の modify テンプレート）
 - 既定プロファイルの実ファイル（CLAUDE.md・rules・keybindings・scripts・statusline）は `home/private_dot_claude/` にある。
-- ~/.claude の CLAUDE.md と rules は、取引先の作業ツリーでも親フォルダの設定として読まれる。どこで読まれても困らない内容だけを置く。
+- `CLAUDE_CONFIG_DIR` を設定した取引先のプロファイルでは、~/.claude の CLAUDE.md と rules は読まれない（Claude Code 2.1.347 で変わった）。
+  読ませるには、取引先の CLAUDE.md に `@~/.claude/CLAUDE.md` を書き、`rules` を `~/.claude/rules` へのリンクにする。どこで読まれても困らない内容だけを置く。
 - autoMode の `environment`（分類器に渡す信頼先の説明）は User か Managed スコープにしか置けないため、
   リポジトリ固有の内容でも各プロファイルの正本に書く。
 - 配備先（`~/.claude` の CLAUDE.md・settings.json・rules・keybindings.json・scripts・statusline.ts）は直接
@@ -119,7 +120,7 @@ chezmoi が素のファイルを実プロファイルへ直接配る形にした
 
 ## 配備の流れ
 
-1. 正本を編集する（`home/.chezmoitemplates/claude/settings.json.tmpl`・`home/private_dot_claude/`）。
+1. 正本を編集する（`home/private_dot_claude/`）。
 2. `chezmoi apply -v` を 1 回実行する。settings.json は実行中の Claude にも再読込される
    （permissions・hooks・env）。`model` など起動時に読むキーだけは再起動が要る。
    apply 前の `chezmoi diff` は、配備先で `/plugin` や `/model` が書いた未回収の変更を見るために使う。
@@ -137,7 +138,7 @@ curl -fsSL https://raw.githubusercontent.com/Ykm4/dotfiles/main/scripts/claude-c
 exit 0
 ```
 
-- 本体は、CLAUDE.md のうちクラウドでも通用する節と rules を、公開している main から `~/.claude/` に置く。
+- 本体は、rules を公開している main から `~/.claude/rules/` に置く。CLAUDE.md は手元の Mac だけの話なので置かない。
 - セットアップの結果は約 2 日キャッシュされるため、main を直しても新しいセッションに届くまで最長 2 日ほどかかる。
 - harmo の環境は harmo-workspace の `claude-config/cloud-setup.sh` が別に持つ。
 

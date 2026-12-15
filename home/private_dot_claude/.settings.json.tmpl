@@ -1,5 +1,5 @@
 {{- /*
-  既定プロファイル（~/.claude）の settings.json の正本。home/private_dot_claude/modify_private_settings.json がこれを読んで配る。
+  既定プロファイル（~/.claude）の settings.json の正本。同じフォルダの modify_private_settings.json がこれを読んで配る。
   取引先の作業ツリーは、それぞれの dotfiles が自前の正本を持つ。sandbox.credentials.envVars だけは秘密台帳から起こす。
 */ -}}
 {{- $ledger := .secretsLedger -}}

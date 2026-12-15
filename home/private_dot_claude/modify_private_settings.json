@@ -1,6 +1,6 @@
 {{- /* chezmoi:modify-template */ -}}
-{{- /* 正本 claude/settings.json.tmpl を描画する。配備先が既に持つ model・modelSettings（/model の選択）は保つ。 */ -}}
-{{- $want := includeTemplate "claude/settings.json.tmpl" . | fromJson -}}
+{{- /* 正本 .settings.json.tmpl（同じフォルダ）を描画する。配備先が既に持つ model・modelSettings（/model の選択）は保つ。 */ -}}
+{{- $want := includeTemplate "private_dot_claude/.settings.json.tmpl" . | fromJson -}}
 {{- if .chezmoi.stdin -}}
 {{-   $cur := .chezmoi.stdin | fromJson -}}
 {{-   range list "model" "modelSettings" }}{{ if hasKey $cur . }}{{ $_ := set $want . (index $cur .) }}{{ end }}{{ end -}}
