@@ -14,12 +14,10 @@ command -v jq >/dev/null || { echo "jq が無い" >&2; exit 1; }
 
 # <marketplace 名>=<owner/repo>。名前は marketplace.json の name と一致させる（codex plugin marketplace list の表示名）。
 MARKETPLACES=(
-  "claude-plugins-official=anthropics/claude-plugins-official"
   "cloudflare=cloudflare/skills"
 )
 # <plugin>@<marketplace 名>
 PLUGINS=(
-  "superpowers@claude-plugins-official"
   "cloudflare@cloudflare"
 )
 

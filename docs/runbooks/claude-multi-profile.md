@@ -100,15 +100,14 @@ chezmoi が素のファイルを実プロファイルへ直接配る形にした
     ツールが自分の設定を読めず壊れたら、まず deny リストとの衝突を疑う。
   - 注意: `credentials.files` の `mode` は deny か mask のみ。無効な値を書くと
     保護層全体が黙って無効化される（実測）。変更時は必ず sentinel 検査で確認する。
-  - sandbox 下ではエージェントからの firecrawl CLI と video:summarize は鍵を
-    読めない（設計どおり。エージェントは firecrawl MCP を使い、CLI は人間用）。
+  - sandbox 下ではエージェントからの firecrawl CLI と video:summarize は鍵を読めない。
+    エージェントも firecrawl は CLI で使う（2026-12-15 に MCP 登録をやめた）ため、sandbox を再有効化すると firecrawl は使えなくなる。
 - 鍵のローテーション: 1Password の値を更新 → `chezmoi apply`。MCP の再登録は不要
   （headersHelper が次の接続で新しい値を読む）。
-- 検査: `mise claude:secrets-audit` が mise env・新シェル・ファイル権限・helper（raw と
-  Bearer）を、値を表示せずに確認する。検査は1か所でなく、各プロファイルの作業ディレクトリ
+- 検査: `mise claude:secrets-audit` が mise env・新シェル・ファイル権限・helper を、値を表示せずに確認する。検査は1か所でなく、各プロファイルの作業ディレクトリ
   （mise コンテキスト）ごとに実行する。**人間の端末で実行すること**: エージェントの
   sandbox 内からは ~/.config/secrets に一切触れないため、ファイル権限と helper の
-  3検査が原理的に NG になる（それ自体が遮断の証拠）。
+  検査が原理的に NG になる（それ自体が遮断の証拠）。
 - permissions.allow のルールは sandbox の書き込み許可へ昇格するため、ホーム直下の
   ファイルを指す Edit 許可（旧 `Edit(~/.zshrc)` 等）を書かない（自己改変の穴になる）。
 - 供給経路を変えたときは、apply 前から開いていたシェルに旧環境変数が残る。

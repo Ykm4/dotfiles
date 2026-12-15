@@ -5,3 +5,4 @@
 .config/secrets/claude/personal.env
 .config/secrets/claude/helpers/personal-context7.sh
 .config/secrets/claude/helpers/personal-firecrawl.sh
+.config/secrets/claude/helpers/hucom-system-firecrawl.sh
