@@ -11,6 +11,8 @@
 # mise manages Node.js/pnpm versions with automatic switching
 
 export CMUX_CUSTOM_CLAUDE_PATH="$HOME/.local/bin/claude"
+# cmux-cua の MCP を差し込ませない。cmux 0.65.2 は cmux.json の computerUse.enabled を見ないため（manaflow-ai/cmux#29762）。
+export CMUX_COMPUTER_USE_MCP_DISABLED=1
 
 # Claude Code native インストール（実体は ~/.local/bin/claude）を全セッションで PATH からも解決できるようにする
 # .zshenv に置く理由: 対話的・非対話的（スクリプト・CI/CD・cmux 以外の起動）を問わず有効にするため
