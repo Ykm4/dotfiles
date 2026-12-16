@@ -63,41 +63,13 @@ enabled = false
 path = "~/.agents/skills/wrangler/SKILL.md"
 enabled = false
 
-# gws-*（Google Workspace CLI の skill 44 件）は Codex では使わないため無効化する（copilot と同じ）。
+# gws-*（Google Workspace CLI の skill 7 件）は Codex では使わないため無効化する（copilot と同じ）。
 [[skills.config]]
 name = "gws-admin-reports"
 enabled = false
 
 [[skills.config]]
-name = "gws-calendar"
-enabled = false
-
-[[skills.config]]
-name = "gws-calendar-agenda"
-enabled = false
-
-[[skills.config]]
-name = "gws-calendar-insert"
-enabled = false
-
-[[skills.config]]
 name = "gws-chat"
-enabled = false
-
-[[skills.config]]
-name = "gws-chat-send"
-enabled = false
-
-[[skills.config]]
-name = "gws-classroom"
-enabled = false
-
-[[skills.config]]
-name = "gws-docs"
-enabled = false
-
-[[skills.config]]
-name = "gws-docs-write"
 enabled = false
 
 [[skills.config]]
@@ -109,87 +81,7 @@ name = "gws-drive-upload"
 enabled = false
 
 [[skills.config]]
-name = "gws-events"
-enabled = false
-
-[[skills.config]]
-name = "gws-events-renew"
-enabled = false
-
-[[skills.config]]
-name = "gws-events-subscribe"
-enabled = false
-
-[[skills.config]]
-name = "gws-forms"
-enabled = false
-
-[[skills.config]]
 name = "gws-gmail"
-enabled = false
-
-[[skills.config]]
-name = "gws-gmail-forward"
-enabled = false
-
-[[skills.config]]
-name = "gws-gmail-read"
-enabled = false
-
-[[skills.config]]
-name = "gws-gmail-reply"
-enabled = false
-
-[[skills.config]]
-name = "gws-gmail-reply-all"
-enabled = false
-
-[[skills.config]]
-name = "gws-gmail-send"
-enabled = false
-
-[[skills.config]]
-name = "gws-gmail-triage"
-enabled = false
-
-[[skills.config]]
-name = "gws-gmail-watch"
-enabled = false
-
-[[skills.config]]
-name = "gws-keep"
-enabled = false
-
-[[skills.config]]
-name = "gws-meet"
-enabled = false
-
-[[skills.config]]
-name = "gws-modelarmor"
-enabled = false
-
-[[skills.config]]
-name = "gws-modelarmor-create-template"
-enabled = false
-
-[[skills.config]]
-name = "gws-modelarmor-sanitize-prompt"
-enabled = false
-
-[[skills.config]]
-name = "gws-modelarmor-sanitize-response"
-enabled = false
-
-[[skills.config]]
-name = "gws-people"
-enabled = false
-
-[[skills.config]]
-name = "gws-script"
-enabled = false
-
-[[skills.config]]
-name = "gws-script-push"
 enabled = false
 
 [[skills.config]]
@@ -200,42 +92,3 @@ enabled = false
 name = "gws-sheets"
 enabled = false
 
-[[skills.config]]
-name = "gws-sheets-append"
-enabled = false
-
-[[skills.config]]
-name = "gws-sheets-read"
-enabled = false
-
-[[skills.config]]
-name = "gws-slides"
-enabled = false
-
-[[skills.config]]
-name = "gws-tasks"
-enabled = false
-
-[[skills.config]]
-name = "gws-workflow"
-enabled = false
-
-[[skills.config]]
-name = "gws-workflow-email-to-task"
-enabled = false
-
-[[skills.config]]
-name = "gws-workflow-file-announce"
-enabled = false
-
-[[skills.config]]
-name = "gws-workflow-meeting-prep"
-enabled = false
-
-[[skills.config]]
-name = "gws-workflow-standup-report"
-enabled = false
-
-[[skills.config]]
-name = "gws-workflow-weekly-digest"
-enabled = false

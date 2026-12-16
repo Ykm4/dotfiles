@@ -140,12 +140,16 @@ exit 0
 
 - 本体は、rules を公開している main から `~/.claude/rules/` に置く。CLAUDE.md は手元の Mac だけの話なので置かない。
 - セットアップの結果は約 2 日キャッシュされるため、main を直しても新しいセッションに届くまで最長 2 日ほどかかる。
-- harmo の環境は harmo-workspace の `claude-config/cloud-setup.sh` が別に持つ。
+- 置いてある環境は Default・claude-config・company・back-office である。company と back-office は固有の導入処理を持つので、`exit 0` の前に `curl` の行だけを足している。
+- harmo の環境は harmo-workspace の `claude-config/cloud-setup.sh` が別に持つ。同じ `~/.claude/rules` を使うので、上のスクリプトは置かない。
 
 ## 共通スキルの足し方
 
+- クラウドでも使うスキルとプラグインは claude.ai に登録し、`~/.agents/skills/` には入れない。同じ Claude アカウントを使うプロファイルには自動で同期される。
+- 別の Claude アカウントを使う取引先のプロファイルには同期されないため、要るものをその取引先の dotfiles の `enabledPlugins` に書く。
+- クラウドでも使う MCP は claude.ai のコネクタで登録する。プラグインに付属する MCP は、クラウド環境の通信制限を受ける。
 - 自作のスキルは置かない（2026-12 に使っていないものを整理した）。
-- 外部のスキルは `~/.agents/skills/`（Skillsfile から `npx skills` で復元）に置く。
+- 手元だけで使う外部のスキルは `~/.agents/skills/`（Skillsfile から `npx skills` で復元）に置く。
 - 各プロファイルの `skills/` ディレクトリはランタイム領域で、スキルごとのシンボリックリンクを持つ。
   新しいスキルは `ln -s <実体> ~/.config/claude/<プロファイル>/skills/<名前>` で使うプロファイルに足す
   （Claude Code はシンボリックリンクのスキルを実体から読む）。
