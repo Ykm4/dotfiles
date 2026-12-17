@@ -4,7 +4,7 @@
 # 失敗しても終了コードは 0 にする（0 以外だとセッションが起動しない）。
 base=${CLAUDE_CLOUD_BASE:-https://raw.githubusercontent.com/Ykm4/dotfiles/main/home/private_dot_claude/rules}
 mkdir -p ~/.claude/rules
-for r in claude-ai-instructions git markdown bulk-commands; do
+for r in claude-ai-instructions git markdown bulk-commands ask-user; do
   curl -fsSL "$base/$r.md" -o ~/.claude/rules/$r.md || echo "WARN: rules/$r.md を取れなかった" >&2
 done
 # ponytail はレビューのスキルだけを使う。セッション開始時の指示を既定でオフにし、入力欄の上の表示を隠す。
