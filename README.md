@@ -47,11 +47,7 @@ chezmoi apply                                                # [3] 再適用で�
 - `gh auth login`と、プロファイルごとの`mise google:auth <profile>`を実行する。gcloudの資格情報は`google:gcloud`が都度渡すため`gcloud auth login`は使わない。
 - `~/.zshrc.local`を旧マシンから手動で移送する（chezmoi管理外のローカル拡張）。
 - 取引先の作業ツリーの設定は、取引先ごとの dotfiles（別の chezmoi ソース）で配る。
-- Claude Codeの非公開設定（`CLAUDE.md`・`settings.json`・一部skills）をprivateリポジトリから復元する。
-
-  ```bash
-  cd ~/.claude && git init -b master && git remote add origin git@github.com:Ykm4/claude-global-config.git && git fetch origin && git checkout master
-  ```
+- Claude Codeの`CLAUDE.md`・`settings.json`・rulesは`home/private_dot_claude/`から`chezmoi apply`で配られる。プロファイルの対応表や新マシンでのプラグイン入れ直し手順などの非公開メモは、privateリポジトリ`Ykm4/notes`の`work/tools/claude/my-setup/`にある。
 
 - シンボリックリンク型のskills（`~/.agents/skills/`参照）は`skills` CLI（mise管理の`npm:skills`）で再インストールする。依存を持つskillは各ディレクトリで`bun install`する（現状はskill-lintのみ）。
 - Claude Codeのプラグインはmarketplaceから再インストールする。
