@@ -79,7 +79,7 @@ cask "1password"
 # Command-line interface for 1Password
 cask "1password-cli"
 # Chromium based browser
-cask "arc"
+cask "thebrowsercompany-dia"
 # 取引先の秘密と ssh 鍵の保管（取引先の dotfiles が bw で読む）
 cask "bitwarden"
 # Anthropic's official Claude AI desktop app
