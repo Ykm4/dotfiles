@@ -1,8 +1,6 @@
 # Agent skills manifest（mise run agent-skills:dump が生成。手編集しない）
 # 形式: <owner/repo> <skill> [skill...]
 # 復元: mise run agent-skills:restore
-anthropics/skills skill-creator
-cloudflare/skills agents-sdk durable-objects wrangler
 github/gh-stack gh-stack
 googleworkspace/cli gws-admin-reports gws-chat gws-drive gws-drive-upload gws-gmail gws-shared gws-sheets
 softaworks/agent-toolkit mermaid-diagrams naming-analyzer
