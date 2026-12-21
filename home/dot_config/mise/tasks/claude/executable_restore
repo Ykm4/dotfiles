@@ -9,6 +9,5 @@ unset CLAUDE_CONFIG_DIR  # 既定プロファイル（~/.claude）を対象に�
 H="$HOME/.config/secrets/claude/helpers"
 E="$HOME/.local/libexec/claude-mcp-ensure"
 rc=0
-"$E" "$@" helper context7 https://mcp.context7.com/mcp "$H/hucom-system-context7.sh" || rc=1
 "$E" "$@" helper google-dev-knowledge https://developerknowledge.googleapis.com/mcp "$H/hucom-system-google-dev-knowledge.sh" || rc=1
 exit $rc
