@@ -1,0 +1,24 @@
+#!/bin/sh
+# gwscli をプロファイル（hucom-system・hucom）ごとに分けるラッパー（keywrap）。生成物: 編集しない。正本は dotfiles。
+# gwscli は OS ユーザーごとに 1 アカウントしか持てず、保存先を変える変数も無い（1.0.24 で確認）。
+# macOS の保存先は $HOME/Library/Application Support/gwscli なので、HOME をプロファイルごとのフォルダに替えて分ける。
+# プロファイルは gws と同じ GOOGLE_WORKSPACE_CLI_CONFIG_DIR から決める。作業ツリーの mise.toml と gws-profile の切り替えがそのまま効く。
+# 使用状況の送信は切る。
+
+fail() {
+    printf '%s\n' "gwscli-keywrap: $1" >&2
+    exit 1
+}
+
+profile=${GOOGLE_WORKSPACE_CLI_CONFIG_DIR##*/}
+case "$profile" in
+    hucom-system | hucom) ;;
+    *) fail "使えるプロファイルは hucom-system と hucom だけ（今: ${profile:-未設定}）" ;;
+esac
+
+real_bin=$(/opt/homebrew/bin/mise which gwscli) || fail "gwscli が無い（mise install http:gwscli）"
+
+profile_home="$HOME/.local/share/gwscli/$profile"
+(umask 077 && mkdir -p "$profile_home") || fail "フォルダを作れない: $profile_home"
+
+exec /usr/bin/env HOME="$profile_home" GWSCLI_TELEMETRY_ENABLED=0 "$real_bin" "$@"

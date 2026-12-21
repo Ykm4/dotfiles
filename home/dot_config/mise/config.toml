@@ -69,6 +69,9 @@ aube = "latest"
   "chromium-bidi@157.0.8090-0",
 ] }
 
+# @see https://github.com/cloudflare/cf
+"npm:cf" = "latest"
+
 # @see https://github.com/vercel-labs/agent-browser
 "npm:agent-browser" = "latest"
 
@@ -110,6 +113,15 @@ jq = "latest"
 # どの作業ツリーでも使うので全体に入れる。組織ごとの違い（設定ファイル・既定のプロファイル）は各作業ツリーの mise の [env]（AWS_CONFIG_FILE・AWS_SHARED_CREDENTIALS_FILE・AWS_PROFILE）で切り替える。
 # aqua backend が AWS 公式の pkg を展開する自己完結型で、Homebrew のライブラリに依存しない（formula は aws-c-* の更新で起動しなくなることがあった）。
 aws-cli = "latest"
+
+# @see https://developers.google.com/workspace/guides/workspace-cli
+# Google 公式の Workspace CLI。brew の googleworkspace-cli（gws。コミュニティ製）とは別物である。
+# 配布 URL は常に最新版を指し、版ごとの URL・版の一覧・チェックサムは公開されていない（2026-12-21 確認）。
+# そのため version は配布日（Last-Modified）を書いた目印で、mise upgrade では更新されない。更新は conf.d/gwscli.toml の gwscli:update が行う。
+# スキルはバイナリに同梱されているので、入れ直すたびに postinstall で上書きする。
+# 取得物は Google LLC の Developer ID で署名・公証されている（codesign -dv と spctl で確かめられる）。
+# アカウントの切り替えと使用状況の送信の停止は、keywrap の gwscli が行う。
+"http:gwscli" = { version = "2026-12-17", postinstall = "export GWSCLI_TELEMETRY_ENABLED=0; for d in ~/.claude/skills ~/.config/claude/hucom/skills; do $MISE_TOOL_INSTALL_PATH/gwscli skills install --dir $d --overwrite || exit 1; done", platforms = { macos-arm64 = { url = "https://dl.google.com/workspace-cli/macos_silicon/gwscli" } } }
 
 # @see https://github.com/direnv/direnv
 # 取引先のチームのスクリプトが環境ごとの .envrc で使う（入れる場所が全体設定だけなので、ここに置く）。
@@ -223,6 +235,7 @@ depends = [
     "brew:upgrade:run",
     "mise:upgrade",
     "gcloud:upgrade",
+    "gwscli:update",
     "textlint:update",
     "agent-skills:update",
     "gh-ext:upgrade",

@@ -1,0 +1,11 @@
+# ============================================================
+# Google Workspace CLI（gwscli）Tasks
+# @see https://developers.google.com/workspace/guides/workspace-cli
+# ============================================================
+
+[tasks."gwscli:update"]
+description = "gwscli を最新のバイナリで入れ直し、同梱のスキルを上書きする"
+# 配布 URL が固定で mise upgrade の対象にならないため、--force で取り直す。スキルの上書きは [tools] の postinstall が行う。
+# wait_for: mise:upgrade:global と並走させない。
+wait_for = ["mise:upgrade:global"]
+run = ["mise install --force http:gwscli", "GWSCLI_TELEMETRY_ENABLED=0 $(mise which gwscli) version"]
