@@ -138,7 +138,7 @@ curl -fsSL https://raw.githubusercontent.com/Ykm4/dotfiles/main/scripts/claude-c
 exit 0
 ```
 
-- 本体は、rules を公開している main から `~/.claude/rules/` に置き、ponytail の開始時の指示と入力欄の上の表示をオフにする。CLAUDE.md は手元の Mac だけの話なので置かない。
+- 本体は、rules を公開している main から `~/.claude/rules/` に置き、mise を入れる。CLAUDE.md は手元の Mac だけの話なので置かない。
 - セットアップの結果は約 2 日キャッシュされるため、main を直しても新しいセッションに届くまで最長 2 日ほどかかる。
 - 置いてある環境は Default・claude-config・company・back-office である。company と back-office は固有の導入処理を持つので、`exit 0` の前に `curl` の行だけを足している。
 - harmo の環境は harmo-workspace の `claude-config/cloud-setup.sh` が別に持つ。同じ `~/.claude/rules` を使うので、上のスクリプトは置かない。

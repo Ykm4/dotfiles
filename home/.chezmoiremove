@@ -7,3 +7,4 @@
 .config/secrets/claude/helpers/personal-firecrawl.sh
 .config/secrets/claude/helpers/hucom-system-firecrawl.sh
 .local/libexec/keywrap/firecrawl
+.claude/.ponytail-band
