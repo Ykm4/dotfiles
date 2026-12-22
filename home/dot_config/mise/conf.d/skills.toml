@@ -16,20 +16,20 @@ description = "更新可能なスキルを確認する"
 run = "skills check -g"
 alias = "skck"
 
-# スクリプトを含むスキル（archify・skill-creator）を除いて、全スキルを最新バージョンに更新（-g でグローバル限定、-y でスコーププロンプトをスキップ）
-# 除く理由: スクリプトは分類器から呼び出しの1行しか見えないため、作者の乗っ取りで入った更新を読まずに取り込まない。この2件は差分を読んでから skills update -g <名前> で上げる。
+# スクリプトを含むスキル（archify）を除いて、全スキルを最新バージョンに更新（-g でグローバル限定、-y でスコーププロンプトをスキップ）
+# 除く理由: スクリプトは分類器から呼び出しの1行しか見えないため、作者の乗っ取りで入った更新を読まずに取り込まない。archify は差分を読んでから skills update -g archify で上げる。
 [tasks."agent-skills:update"]
-description = "スクリプトを含むもの（archify・skill-creator）を除いて agent skills を更新する"
+description = "スクリプトを含むもの（archify）を除いて agent skills を更新する"
 # wait_for: skills CLI 自体が mise 管理（npm:skills）のため、tools:update では mise:upgrade:global の完了後に実行する
 wait_for = ["mise:upgrade:global"]
 run = '''
 set -eu
-names=$(jq -r '.skills | keys - ["archify", "skill-creator"] | .[]' "$HOME/.agents/.skill-lock.json")
+names=$(jq -r '.skills | keys - ["archify"] | .[]' "$HOME/.agents/.skill-lock.json")
 # 名前が空のまま渡すと全件の更新になるので止める。
 [ -n "$names" ] || exit 0
 # $names は複数スキル名を個別引数に分けるため、意図的にクオートしない。
 skills update -g -y $names
-echo "archify と skill-creator は更新していない。差分を読んでから skills update -g <名前> で上げる。"
+echo "archify は更新していない。差分を読んでから skills update -g archify で上げる。"
 '''
 alias = "skup"
 
