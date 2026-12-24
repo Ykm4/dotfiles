@@ -8,3 +8,4 @@
 .config/secrets/claude/helpers/hucom-system-firecrawl.sh
 .local/libexec/keywrap/firecrawl
 .claude/.ponytail-band
+.claude/rules/ask-user.md
