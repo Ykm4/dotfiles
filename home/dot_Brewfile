@@ -84,6 +84,8 @@ cask "thebrowsercompany-dia"
 cask "bitwarden"
 # Anthropic's official Claude AI desktop app
 cask "claude"
+# Anthropic's AI agent desktop app
+cask "claude-duet"
 # Ghostty-based terminal with vertical tabs and notifications for AI coding agents
 cask "cmux"
 # OpenAI's coding agent that runs in your terminal

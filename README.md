@@ -53,6 +53,7 @@ chezmoi apply                                                # [3] 再適用で�
 - Claude Codeのプラグインはmarketplaceから再インストールする。
 - Claude Code CLI本体をネイティブインストーラで導入する: `curl -fsSL https://claude.ai/install.sh | bash`（Brewfile管理外。導入後は自己アップデート）。
 - Claude Desktop（アプリ本体はBrewfileのcask）は`claude_desktop_config.json`に宣言的設定を置かない方針とし、MCPはコネクタに一本化し、デスクトップ拡張は使わない。復元では、設定 > コネクタで1Password等を再接続する。ChatとCowork用のスキル・プラグイン・コネクタはclaude.aiアカウント同期のため、サインインすれば復元される。
+- Claude Duet（アプリ本体はBrewfileのcask。Apple siliconとmacOS 26.5以降が必要）を起動し、Claudeのアカウントでサインインする。コネクタとメモリはアカウント側にあるので、復元の作業は要らない。
 - colimaのVMを初回起動時にリソース指定で作成する: `colima start --cpu 6 --memory 6 --disk 100`（既定値のままVMを作った場合は`colima delete`後に再作成する）。
 
 ## 1Password の Vault/item 構成（値は非掲載）
