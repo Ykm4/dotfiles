@@ -46,6 +46,9 @@ brew "imagemagick"
 brew "lazygit"
 # Polyglot runtime manager (asdf rust clone)
 brew "mise"
+# Simple CLI for interacting with Google oauth tokens
+# hucom の company リポジトリの bo:* が、Google Workspace の管理用ログインに使う。
+brew "oauth2l"
 # Cryptography and SSL/TLS Toolkit
 # 以前は python@3.14 などの依存として入っていた。
 # mise タスクやスクリプトが openssl コマンドを直接使うため、brew autoremove で消えて /usr/bin/openssl（LibreSSL）へ切り替わらないよう明示する。
