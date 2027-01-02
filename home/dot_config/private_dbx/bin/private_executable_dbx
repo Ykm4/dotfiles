@@ -5,6 +5,10 @@ umask 077
 
 TARGETS_FILE="$HOME/.config/dbx/targets.json"
 
+# MySQL の CREATE TABLE などは、読み取り専用のトランザクションを暗黙に commit してから実行される。
+# そのため、\begin -read-only の前にセッション全体を読み取り専用にする。
+MYSQL_READ_ONLY_SQL='SET SESSION TRANSACTION READ ONLY'
+
 USQL_BIN=""
 JQ_BIN=""
 SSH_BIN=""
@@ -430,6 +434,9 @@ dsn = (
     f"{quote(unquote(username), safe='')}:{quote(unquote(password), safe='')}"
     f"@{quote(socket_path, safe='/')}/{quote(database, safe='')}"
 )
+if driver == "mysql":
+    # 対話中に \c でつなぎ直しても読み取り専用になるよう、接続のたびに設定させる。
+    dsn += "?transaction_read_only=1"
 yaml_dsn = dsn.replace("'", "''")
 
 lines = [
@@ -446,7 +453,11 @@ PY
 write_usql_init() {
   local driver=$1
 
-  printf '%s\n' '\begin -read-only' >"$USQL_INIT_FILE"
+  : >"$USQL_INIT_FILE"
+  if [[ $driver == mysql ]]; then
+    printf '%s\n' "$MYSQL_READ_ONLY_SQL;" >>"$USQL_INIT_FILE"
+  fi
+  printf '%s\n' '\begin -read-only' >>"$USQL_INIT_FILE"
   if [[ $driver == mysql ]]; then
     printf '%s\n' "SET SESSION sql_mode='';" >>"$USQL_INIT_FILE"
   fi
@@ -490,9 +501,13 @@ run_query() {
   local status
   # usql 0.22 は -c が失敗しても次の -c へ進むため、on_error_stop で止める。
   # これが無いと、読み取り専用の開始に失敗したまま SQL が実行される。
-  local usql_args=(-X -w -q -J -U on_error_stop=on -c '\begin -read-only')
+  local usql_args=(-X -w -q -J -U on_error_stop=on)
 
   prepare_connection "$target"
+  if [[ $TARGET_DRIVER == mysql ]]; then
+    usql_args+=(-c "$MYSQL_READ_ONLY_SQL")
+  fi
+  usql_args+=(-c '\begin -read-only')
   if [[ $TARGET_DRIVER == mysql ]]; then
     usql_args+=(-c "SET SESSION sql_mode=''")
   fi
