@@ -57,6 +57,17 @@ done < <(classify_all <<'CASES'
 CASES
 )
 
+# ---------- 自動で更新してよいか ----------
+allowed() { (source "${script}"; auto_ok "$@" && echo yes || echo no); }
+check "patch は自動" yes "$(allowed formula lima 2.3.1 2.3.2)"
+check "minor は自動にしない" no "$(allowed formula lz4 1.11.1 1.12.0)"
+check "ca-certificates は日付の版でも自動" yes "$(allowed formula ca-certificates 2026-12-02 2027-01-05)"
+check "ca-certificates の revision も自動" yes "$(allowed formula ca-certificates 2026-12-02 2026-12-02_1)"
+check "ca-certificates でも下がる版は自動にしない" no "$(allowed formula ca-certificates 2026-12-02 2026-11-04)"
+check "ca-certificates でも日付でない版は自動にしない" no "$(allowed formula ca-certificates 2026-12-02 3.0)"
+check "ほかの日付の版は自動にしない" no "$(allowed formula ruby-build 2026-12-02 2027-01-05)"
+check "Homebrew 以外の同じ名前は自動にしない" no "$(allowed mise ca-certificates 2026-12-02 2027-01-05)"
+
 # ---------- brew の試し実行の読み取り ----------
 parse() { (source "${script}"; parse_brew_dry_run; echo "rc=$?") | tr '\t\n' ' ;'; }
 check "依存と本体を読む" "libgit2 1.9.8 2.0.0;eza 0.23.5 0.23.5_1;rc=0;" "$(parse <<'OUT'
@@ -119,7 +130,7 @@ echo "brew $*" >>"${FAKE}/calls"
 name="${*: -1}"
 case "$*" in
   outdated*) /usr/bin/jq --rawfile up "${FAKE}/up" '($up | split("\n")) as $up | .formulae |= map(select(.name as $n | $up | index($n) | not))' "${FAKE}/brew.json" ;;
-  uses*) case "${name}" in lib*) echo tool ;; esac ;;
+  uses*) case "${name}" in lib* | ca-certificates) echo tool ;; esac ;;
   bundle*) [ -e "${FAKE}/fail-bundle" ] && exit 1; printf 'lima\ntool\n' ;;
   leaves*) printf 'tool\nheld\n' ;;
   upgrade\ --dry-run*) grep -qxF "${name}" "${FAKE}/up" || cat "${FAKE}/dry-${name}" ;;
@@ -268,6 +279,20 @@ check "前の Artifact が無ければ作り直す" https://claude.ai/artifact/n
 sed -i '' 's/"c"/"c someone@example.com"/; s/purpose: "/purpose: "someone@example.com /' "${stubs}/claude"; echo '{}' >"${st}/explained.json"
 run --all >/dev/null
 check "メールアドレスが混ざったら公開しない" 0 "$(grep -c . "${FAKE}/publish-args")"
+
+# 証明書の束
+ca_setup() { # 名前 dry-run に足す行
+  setup "$1"
+  echo '{}' >"${FAKE}/mise.json"
+  echo '{"formulae":[{"name":"ca-certificates","installed_versions":["2026-12-02"],"current_version":"2027-01-05","pinned":false}],"casks":[]}' >"${FAKE}/brew.json"
+  printf '==> Would upgrade 1 requested outdated package\nca-certificates 2026-12-02 -> 2027-01-05 (1KB)\n%b' "$2" >"${FAKE}/dry-ca-certificates"
+}
+ca_setup ca ''
+run >/dev/null
+check "ca-certificates を自動で更新する" "brew upgrade --formula ca-certificates;" "$(upgrades)"
+ca_setup ca-drag '==> Would upgrade 1 dependent\nlibbig 1.9.8 -> 2.0.0\n'
+run >/dev/null
+check "ほかの大きな更新が一緒なら ca-certificates も更新しない" "" "$(upgrades)"
 
 setup cancel
 run >/dev/null; : >"${FAKE}/calls"

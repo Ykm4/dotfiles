@@ -186,6 +186,15 @@ classify() {
   fi
 }
 
+# 自動で更新してよい版の変化なら 0 を返す。$1 は種類、$2 は名前、$3 と $4 は今の版と新しい版である。
+# patch のほかに、名前を挙げた例外だけを認める。
+# ca-certificates は日付の版（2026-12-02 など）だが、中身は通信の安全に使う証明書の束なので、セキュリティのために毎日更新する。
+auto_ok() {
+  local date_re='^[0-9]{4}-[0-9]{2}-[0-9]{2}(_[0-9]+)?$'
+  [ "$(classify "$3" "$4")" = patch ] && return 0
+  [ "$1:$2" = formula:ca-certificates ] && [[ "$3" =~ ${date_re} && "$4" =~ ${date_re} && "$4" > "$3" ]]
+}
+
 # brew upgrade --dry-run の標準出力から、上がるものを「名前・今の版・新しい版」のタブ区切りで出す。
 # 読めない行（新しく入る依存など）があれば 1 を返す。
 parse_brew_dry_run() {
@@ -296,7 +305,7 @@ plan() {
     elif [ "${pin}" = pin ]; then
       selectable=false reason="pin 済み（更新するには brew unpin が要る）"
     else
-      [ "${class}" = patch ] && auto=true
+      auto_ok "${source}" "${name}" "${from}" "${to}" && auto=true
       if [ "${source}" = formula ]; then
         planned=1
         brew_plan "${name}" || planned=0
@@ -306,7 +315,7 @@ plan() {
         else
           awk -F'\t' -v n="${name}" '$1 != n' "${tmp}/brew.plan" >"${tmp}/together"
           while IFS=$'\t' read -r n f t; do
-            if [ "${auto}" = true ] && [ "$(classify "${f}" "${t}")" != patch ]; then
+            if [ "${auto}" = true ] && ! auto_ok formula "${n}" "${f}" "${t}"; then
               auto=false reason="一緒に ${n} ${f} → ${t} が上がる"
             fi
           done <"${tmp}/together"
