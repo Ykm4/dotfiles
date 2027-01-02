@@ -8,20 +8,14 @@
 	<array>
 		<string>{{ .chezmoi.homeDir }}/.local/libexec/tool-updates-notify</string>
 	</array>
-	<!-- 月〜金の 11:10。スリープ中に過ぎたら、次に起きたときに 1 回動く。 -->
+	<!-- 毎日 11:10。スリープ中に過ぎたら、次に起きたときに 1 回動く。minor・major の確認を水曜と土曜に絞るのはスクリプトが行う。 -->
 	<key>StartCalendarInterval</key>
-	<array>
-{{- range $day := list 1 2 3 4 5 }}
-		<dict>
-			<key>Weekday</key>
-			<integer>{{ $day }}</integer>
-			<key>Hour</key>
-			<integer>11</integer>
-			<key>Minute</key>
-			<integer>10</integer>
-		</dict>
-{{- end }}
-	</array>
+	<dict>
+		<key>Hour</key>
+		<integer>11</integer>
+		<key>Minute</key>
+		<integer>10</integer>
+	</dict>
 	<!-- 普段は何も出ない。スクリプトが起動できなかったときなどの出力を残す。 -->
 	<key>StandardOutPath</key>
 	<string>{{ .chezmoi.homeDir }}/Library/Logs/tool-updates-notify.launchd.log</string>
