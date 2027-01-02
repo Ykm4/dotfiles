@@ -8,7 +8,7 @@
 	<array>
 		<string>{{ .chezmoi.homeDir }}/.local/libexec/tool-updates-notify</string>
 	</array>
-	<!-- 毎日 11:10。スリープ中に過ぎたら、次に起きたときに 1 回動く。minor・major の確認を水曜と土曜に絞るのはスクリプトが行う。 -->
+	<!-- 毎日 11:10。スリープ中に過ぎたら、次に起きたときに 1 回動く。更新するのは patch だけで、minor・major は Claude アプリのタスクで選ぶ。 -->
 	<key>StartCalendarInterval</key>
 	<dict>
 		<key>Hour</key>

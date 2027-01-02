@@ -93,22 +93,6 @@ check "終了コードを返す" 7 "$(limited 5 /bin/sh -c 'exit 7')"
 check "上限を超えたら 124" 124 "$(limited 1 /bin/sleep 20)"
 check "端末を持たない" 1 "$(limited 5 /bin/sh -c ': </dev/tty' 2>/dev/null)"
 
-# ---------- 選択の画面 ----------
-# osascript の代わりに、渡された行のうち 2 行目と、取り消しを返す。
-pick() { # 返し方
-  (
-    source "${script}"
-    tmp="$(mktemp -d "${work}/pick.XXXXXX")" log=/dev/null
-    how="$1"
-    run_limited() { if [ "${how}" = second ]; then printf '%s\n' "${*: -1}"; else echo "${how}"; fi; }
-    choose p ok cancel <<<'[{"name":"a","from":"1.0.0","to":"1.1.0","source":"mise","class":"minor","together":[]},{"name":"a","from":"1.0.0","to":"1.1.0","source":"formula","class":"other","together":[{}]}]' | /usr/bin/jq -c 'map(.source)'
-    echo "rc=${PIPESTATUS[0]}"
-  ) | tr '\n' ' '
-}
-check "選んだ行から項目を引き直す" '["formula"] rc=0 ' "$(pick second)"
-check "何も選ばなければ空" '[] rc=0 ' "$(pick '')"
-check "取り消しは 1" 'rc=1 ' "$(pick @CANCEL)"
-
 # ---------- 全体の流れ（偽物のコマンド） ----------
 stubs="${work}/stubs"
 mkdir -p "${stubs}"
@@ -138,35 +122,20 @@ case "$*" in
   list*) /usr/bin/jq -r --arg n "${name}" '.formulae[] | select(.name == $n) | "\($n) \(.installed_versions | join(" ")) \(.current_version)"' "${FAKE}/brew.json" ;;
 esac
 S
+# claude に頼っていれば、呼び出しが記録に残る。
 stub claude <<'S'
-case "$*" in *Artifact*)
-  printf '%s\n' "$*" >>"${FAKE}/publish-args"
-  [ -e "${FAKE}/fail-claude" ] || [ -e "${FAKE}/fail-publish" ] && { echo '{"type":"result","result":"Please run /login"}'; exit 1; }
-  url="$(grep -oE 'https://claude.ai/artifact/[a-z0-9]+' <<<"${*: -1}")"
-  [ -e "${FAKE}/gone" ] && [ -n "${url}" ] && { echo '{"type":"result","result":"not found"}'; exit 0; }
-  /usr/bin/jq -cn --arg u "${url:-https://claude.ai/artifact/new1}" '{type:"user",message:{content:[{type:"tool_result",content:"Published /x/summary.html at \($u) (Version 1, version id 1)"}]}}'
-  exit ;;
-esac
-printf '%s\n' "${*: -1}" >>"${FAKE}/claude-input"
-pwd >>"${FAKE}/claude-cwd"
-[ -e "${FAKE}/fail-claude" ] && { echo '{"is_error":true,"result":"Please run /login"}'; exit 1; }
-printf '%s' "${*: -1}" | /usr/bin/jq '{is_error: false, structured_output: {items: map({no, purpose: "<script>alert(1)</script>", changes: "c", impact: "i", verdict: "更新してよい", verdict_reason: "r", sources: ["https://example.com/a", "javascript:alert(1)"]})}}'
+echo "claude $*" >>"${FAKE}/calls"
+exit 1
 S
 stub terminal-notifier <<'S'
 printf '%s|' "$@" >>"${FAKE}/notes"; echo >>"${FAKE}/notes"
 S
 stub curl <<<'exit 0'
-# 今日の日付を ${FAKE}/today にする。
-stub date <<'S'
-v=(); while [[ "${1:-}" == -v* ]]; do v+=("$1"); shift; done
-exec /bin/date -j ${v[@]+"${v[@]}"} -f '%Y-%m-%d %H:%M:%S' "$(cat "${FAKE}/today") 11:10:00" "$@"
-S
 
 setup() {
   export FAKE="${work}/$1"
   mkdir -p "${FAKE}/home/Library/Logs"
-  : >"${FAKE}/up"; : >"${FAKE}/calls"; : >"${FAKE}/notes"; : >"${FAKE}/mise.err"; : >"${FAKE}/claude-input"; : >"${FAKE}/publish-args"
-  echo 2027-01-06 >"${FAKE}/today" # 水曜
+  : >"${FAKE}/up"; : >"${FAKE}/calls"; : >"${FAKE}/notes"; : >"${FAKE}/mise.err";
   cat >"${FAKE}/mise.json" <<'J'
 {"aws":{"name":"aws","current":"2.44.5","latest":"2.44.11"},"npm:cf":{"name":"npm:cf","current":"1.2.0","latest":"1.4.0"}}
 J
@@ -186,99 +155,66 @@ J
   printf '==> Would upgrade 1 requested outdated package\nlibbig 1.9.8 -> 2.0.0\n==> Would upgrade 1 dependent\ntool 0.23.5 -> 0.23.5_1 (1KB)\n' >"${FAKE}/dry-libbig"
   st="${FAKE}/home/.local/state/tool-updates-notify"
 }
-# 選択の画面は、${FAKE}/pick-1・pick-2 に書いた名前を選んだことにする。ファイルが無ければ取り消しとする。
+# 標準出力は ${FAKE}/out、標準エラーは ${FAKE}/err に残し、終了コードを出す。
 run() {
-  rm -f "${FAKE}"/offered-*
   (
     export HOME="${FAKE}/home"
     source "${script}"
     PATH="${stubs}:/usr/bin:/bin"
-    choose_no=0
-    choose() {
-      choose_no=$((choose_no + 1))
-      cat >"${FAKE}/offered-${choose_no}"
-      [ -e "${FAKE}/pick-${choose_no}" ] || return 1
-      "${jq}" --rawfile p "${FAKE}/pick-${choose_no}" '($p | split("\n")) as $p | [.[] | select(.name as $n | $p | index($n))]' "${FAKE}/offered-${choose_no}"
-    }
-    # まとめのページをブラウザで開かせない。
-    eval "$(declare -f run_review | sed 's#/usr/bin/open#true#')"
     main "$@"
-  ) >"${FAKE}/out" 2>&1
+  ) >"${FAKE}/out" 2>"${FAKE}/err"
   echo $?
 }
 # 本物の更新の呼び出しだけを取り出す。
 upgrades() { grep -E '^(mise|brew) upgrade' "${FAKE}/calls" | grep -v -- --dry-run | tr '\n' ';'; }
 names() { "/usr/bin/jq" -r 'map(.name) | join(",")' "$1"; }
 
-setup scheduled
-check "定期実行は成功する" 0 "$(run)"
+# 毎日の更新
+setup daily
+check "毎日の更新は成功する" 0 "$(run)"
 check "patch だけを、部品も含めて更新し、mise を先にする" "mise upgrade --no-prune --global aws;brew upgrade --formula lima;brew upgrade --formula libfix;" "$(upgrades)"
-check "名指しで入れたものだけを判断に回す" "npm:cf,tool,held,app" "$(names "${st}/pending.json")"
+check "成功したら通知しない" 0 "$(grep -c . "${FAKE}/notes")"
+check "claude を使わない" 0 "$(grep -c '^claude' "${FAKE}/calls")"
 check "今の版は、残っている版の中で一番新しいもの" 1 "$(grep -c '更新した: lima 2.3.1 → 2.3.2' "${FAKE}/home/Library/Logs/tool-updates-notify.log")"
-check "patch でないものが一緒に上がるなら理由を残す" "一緒に libbig 1.9.8 → 2.0.0 が上がる" "$(/usr/bin/jq -r '.[] | select(.name == "tool").reason' "${st}/pending.json")"
-check "cask と pin は選べない" "app,held" "$(/usr/bin/jq -r 'map(select(.selectable | not).name) | sort | join(",")' "${st}/pending.json")"
-check "claude に渡すのは番号・名前・版だけ" '["from","name","no","to"]' "$(/usr/bin/jq -cs 'map(.[] | keys) | unique | .[0]' "${FAKE}/claude-input")"
-check "claude を HOME の外で動かす" 0 "$(grep -c "${FAKE}/home" "${FAKE}/claude-cwd")"
-check "部品と対象外は名前だけを出す" "1 1" "$(grep -c '部品.*libbig 1.9.8 → 2.0.0' "${st}/summary.html") $(grep -c '名指しの記録も.*stray 1.0.0 → 1.0.1' "${st}/summary.html")"
-check "対象外は patch でも更新しない" 0 "$(upgrades | grep -c stray)"
-check "Artifact を新しく作る" "https://claude.ai/artifact/new1" "$(cat "${st}/page")"
-check "公開する claude に Web の道具を渡さない" 0 "$(grep -c Web "${FAKE}/publish-args")"
-check "判断待ちと自動更新を別の通知にする" "1 1" "$(grep -c 'group|tool-updates-review' "${FAKE}/notes") $(grep -c 'group|tool-updates-notify' "${FAKE}/notes")"
-check "行った日を記録する" 2027-01-06 "$(cat "${st}/last_review")"
-check "説明の文を無害にする" "0 4" "$(grep -c '<script>' "${st}/summary.html") $(grep -o '&lt;script&gt;' "${st}/summary.html" | grep -c .)"
-check "https でないリンクを出さない" 0 "$(grep -c 'javascript:' "${st}/summary.html")"
-check "通知のクリックで --review を動かす" 1 "$(grep -c -- '--review' "${FAKE}/notes")"
+check "対象外は patch でも更新せず、ログに残す" 1 "$(grep -c '対象外: stray' "${FAKE}/home/Library/Logs/tool-updates-notify.log")"
 check "削除の命令を使わない" 0 "$(grep -cE 'autoremove|cleanup|uninstall|(^|[^-])prune' "${FAKE}/calls")"
 check "ロックを残さない" no "$([ -e "${st}/lock" ] && echo yes || echo no)"
 
-: >"${FAKE}/claude-input"; : >"${FAKE}/publish-args"
-run >/dev/null
-check "同じ日にもう一度動いても、確認は繰り返さない" 0 "$(grep -c . "${FAKE}/publish-args")"
-run --all >/dev/null
-check "--all なら曜日にかかわらず確認する" 1 "$(grep -c . "${FAKE}/publish-args")"
-check "前の Artifact を上書きする" 1 "$(grep -c 'https://claude.ai/artifact/new1 の Artifact に上書き' "${FAKE}/publish-args")"
-check "説明済みの版は claude に渡さない" 0 "$(grep -c . "${FAKE}/claude-input")"
+# 判断待ちの一覧
+: >"${FAKE}/calls"
+check "一覧は成功する" 0 "$(run list)"
+check "一覧を出すだけで更新しない" "" "$(upgrades)"
+check "名指しで入れたものだけを判断に回す" "npm:cf,tool,held,app" "$(/usr/bin/jq -r '.waiting | map(.name) | join(",")' "${FAKE}/out")"
+check "記録した一覧と同じものを出す" "$(names "${st}/pending.json")" "$(/usr/bin/jq -r '.waiting | map(.name) | join(",")' "${FAKE}/out")"
+check "patch でないものが一緒に上がるなら理由を残す" "一緒に libbig 1.9.8 → 2.0.0 が上がる" "$(/usr/bin/jq -r '.waiting[] | select(.name == "tool").reason' "${FAKE}/out")"
+check "cask と pin は選べない" "app,held" "$(/usr/bin/jq -r '.waiting | map(select(.selectable | not).name) | sort | join(",")' "${FAKE}/out")"
+check "部品と対象外は名前だけを出す" "libbig stray 0" "$(/usr/bin/jq -r '"\(.parts[0].name) \(.unmanaged[0].name) \(.errors | length)"' "${FAKE}/out")"
 
-# 通知から tool を更新し、held を見送る。
-: >"${FAKE}/calls"; echo tool >"${FAKE}/pick-1"; echo held >"${FAKE}/pick-2"
-check "選択の実行は成功する" 0 "$(run --review)"
-check "選べるものだけを一覧に出す" "npm:cf,tool" "$(names "${FAKE}/offered-1")"
-check "選ばなかったものを見送りの一覧に出す" "npm:cf,held,app" "$(names "${FAKE}/offered-2")"
+# 選んだものの更新
+check "一覧に無い ID は断る" 1 "$(run apply formula:tool@0.23.5_1 formula:evil@1.0.0)"
+check "1 つでも一覧に無ければ、ほかも更新しない" "" "$(upgrades)"
+check "一覧と違う版は断る" 1 "$(run apply mise:npm:cf@9.9.9)"
+check "部品は断る" 1 "$(run apply formula:libbig@2.0.0)"
+check "cask は断る" 1 "$(run apply cask:app@1.0.1)"
+check "ID が無ければ断る" 1 "$(run apply)"
+check "断ったときは何も更新しない" "" "$(upgrades)"
+check "選んだものを更新する" 0 "$(run apply formula:tool@0.23.5_1)"
 check "選んだものだけを更新する" "brew upgrade --formula tool;" "$(upgrades)"
+check "更新した ID を出す" '["formula:tool@0.23.5_1"]' "$(/usr/bin/jq -c .updated "${FAKE}/out")"
+check "済んだものを一覧から除く" "npm:cf,held,app" "$(names "${st}/pending.json")"
+check "済んだものをもう一度は受け付けない" 1 "$(run apply formula:tool@0.23.5_1)"
+
+# 見送り
+check "一覧に無いものは見送れない" 1 "$(run skip formula:held@9.9.9)"
+check "見送る" 0 "$(run skip formula:held@1.0.1)"
 check "見送りを記録する" '["formula:held@1.0.1"]' "$(/usr/bin/jq -c . "${st}/skipped.json")"
-check "済んだものを一覧から除く" "npm:cf,app" "$(names "${st}/pending.json")"
-run --all >/dev/null
-check "見送った版は出さない" 0 "$(/usr/bin/jq 'map(select(.name == "held")) | length' "${st}/pending.json")"
+run list >/dev/null
+check "見送った版は出さない" "npm:cf,app" "$(names "${st}/pending.json")"
 sed -i '' 's/"current_version":"1.0.1","pinned":true/"current_version":"1.0.2","pinned":true/' "${FAKE}/brew.json"
-run --all >/dev/null
-check "次の版が出たら、また出す" 1 "$(/usr/bin/jq 'map(select(.name == "held")) | length' "${st}/pending.json")"
+run list >/dev/null
+check "次の版が出たら、また出す" "npm:cf,held,app" "$(names "${st}/pending.json")"
 
-# 曜日。2027-01-06 は水曜、01-09 は土曜である。
-setup days
-on() { echo "$1" >"${FAKE}/today"; : >"${FAKE}/publish-args"; run >/dev/null; grep -c . "${FAKE}/publish-args"; }
-check "最初の回が月曜なら、確認は水曜まで待つ" 0 "$(on 2027-01-04)"
-check "確認しない日も patch は更新する" 3 "$(grep -c . "${FAKE}/up")"
-check "確認しない日は、判断待ちを通知しない" 0 "$(grep -c 'tool-updates-review' "${FAKE}/notes")"
-check "水曜に確認する" 1 "$(on 2027-01-06)"
-check "木曜は確認しない" 0 "$(on 2027-01-07)"
-check "土曜に動かなければ、日曜に確認する" 1 "$(on 2027-01-10)"
-check "取り戻すのは 1 回だけ" 0 "$(on 2027-01-11)"
-touch "${FAKE}/fail-bundle"
-on 2027-01-13 >/dev/null
-check "一覧が欠けた回は済んだことにしない" 2027-01-10 "$(cat "${st}/last_review")"
-
-setup publish
-touch "${FAKE}/fail-publish"
-check "公開できなくても成功する" 0 "$(run)"
-check "公開できなければ手元のページを開く" "${st}/summary.html" "$(cat "${st}/page")"
-check "公開できなかったことを通知に書く" 1 "$(grep -c '手元のページを開く' "${FAKE}/notes")"
-rm "${FAKE}/fail-publish"; echo https://claude.ai/artifact/old1 >"${st}/artifact_url"; touch "${FAKE}/gone"
-run --all >/dev/null
-check "前の Artifact が無ければ作り直す" https://claude.ai/artifact/new1 "$(cat "${st}/artifact_url")"
-: >"${FAKE}/publish-args"
-sed -i '' 's/"c"/"c someone@example.com"/; s/purpose: "/purpose: "someone@example.com /' "${stubs}/claude"; echo '{}' >"${st}/explained.json"
-run --all >/dev/null
-check "メールアドレスが混ざったら公開しない" 0 "$(grep -c . "${FAKE}/publish-args")"
+check "知らない引数は断る" 2 "$(run --review)"
 
 # 証明書の束
 ca_setup() { # 名前 dry-run に足す行
@@ -294,36 +230,58 @@ ca_setup ca-drag '==> Would upgrade 1 dependent\nlibbig 1.9.8 -> 2.0.0\n'
 run >/dev/null
 check "ほかの大きな更新が一緒なら ca-certificates も更新しない" "" "$(upgrades)"
 
-setup cancel
-run >/dev/null; : >"${FAKE}/calls"
-run --review >/dev/null
-check "取り消したら何も更新しない" "" "$(upgrades)"
-check "取り消したら見送りにもしない" "[]" "$(/usr/bin/jq -c . "${st}/skipped.json")"
-
 setup changed
-run >/dev/null; : >"${FAKE}/calls"; echo npm:cf >"${FAKE}/pick-1"
+run list >/dev/null
 sed -i '' 's/1\.4\.0/2.0.0/' "${FAKE}/mise.json"
-check "説明と違う版になっていたら失敗で知らせる" 1 "$(run --review)"
-check "説明と違う版は更新しない" "" "$(upgrades)"
+check "説明と違う版になっていたら失敗にする" 1 "$(run apply mise:npm:cf@1.4.0)"
+check "説明と違う版は更新しない" " mise:npm:cf@1.4.0" "$(upgrades) $(/usr/bin/jq -r '.changed[0]' "${FAKE}/out")"
 
 setup failures
-touch "${FAKE}/fail-aws" "${FAKE}/fail-claude"
+touch "${FAKE}/fail-aws"
 echo 'mise WARN Could not check 2 tools for updates: http:gwscli, pnpm' >"${FAKE}/mise.err"
 check "失敗があれば 1 で終わる" 1 "$(run)"
 check "失敗を通知する" 1 "$(grep -c '失敗あり.*mise の 1 件を確認できない、1 件の自動更新に失敗' "${FAKE}/notes")"
 check "1 件の失敗で残りを止めない" 1 "$(upgrades | grep -c 'brew upgrade --formula lima')"
-check "サインインが切れても一覧は出す" 4 "$(grep -c 'まとめを作れなかった' "${st}/summary.html")"
+run list >/dev/null
+check "一覧が欠けていることを出す" '["mise の 1 件を確認できない"]' "$(/usr/bin/jq -c .errors "${FAKE}/out")"
 
 setup none
-check "サインインが切れても通知する" 1 "$(grep -c 'tool-updates-review' "${work}/failures/notes")"
 echo '{}' >"${FAKE}/mise.json"; echo '{"formulae":[],"casks":[]}' >"${FAKE}/brew.json"
 check "古いものが無ければ成功する" 0 "$(run)"
 check "古いものが無ければ通知しない" 0 "$(grep -c . "${FAKE}/notes")"
+run list >/dev/null
+check "古いものが無ければ一覧は空" "[]" "$(/usr/bin/jq -c .waiting "${FAKE}/out")"
 
 setup dry
 check "試運転は成功する" 0 "$(run --dry-run)"
 check "試運転では更新しない" "" "$(upgrades)"
+run --dry-run list >/dev/null
 check "試運転の状態は別の場所に書く" "no yes" "$([ -e "${st}/pending.json" ] && echo yes || echo no) $([ -e "${st}/dry-run/pending.json" ] && echo yes || echo no)"
+
+# ---------- タスクのフォルダで使える道具 ----------
+task="$(dirname "$0")/../home/dot_local/share/tool-updates/dot_claude"
+guard() { # 道具の名前 入力の JSON
+  /usr/bin/jq -cn --arg t "$1" --argjson i "$2" '{tool_name: $t, tool_input: $i}' \
+    | CLAUDE_PROJECT_DIR=/p /bin/bash "${task}/guard.sh" 2>/dev/null && echo 通す || echo 断る
+}
+guard_bash() { guard Bash "$(/usr/bin/jq -cn --arg c "$1" '{command: $c}')"; }
+# 展開させず、許可の規則と同じ書き方のまま渡す。
+# shellcheck disable=SC2088
+cmd='~/.local/libexec/tool-updates-notify'
+check "list を通す" 通す "$(guard_bash "${cmd} list")"
+check "apply を通す" 通す "$(guard_bash "${cmd} apply mise:npm:@hono/cli@1.4.0 formula:eza@0.23.5_1")"
+check "skip を通す" 通す "$(guard_bash "${cmd} skip formula:openssl@4@4.0.1")"
+check "引数の無い起動は断る" 断る "$(guard_bash "${cmd}")"
+check "ほかのコマンドは断る" 断る "$(guard_bash 'brew upgrade')"
+check "つないだコマンドは断る" 断る "$(guard_bash "${cmd} list; id")"
+check "改行でつないだコマンドは断る" 断る "$(guard_bash "${cmd} list"$'\n'id)"
+check "ID の中の置き換えは断る" 断る "$(guard_bash "${cmd}"' apply formula:$(id)@1')"
+check "ページへの書き込みを通す" 通す "$(guard Write '{"file_path":"/p/summary.html"}')"
+check "設定への書き込みは断る" 断る "$(guard Edit '{"file_path":"/p/.claude/settings.json"}')"
+check "フォルダの外は読ませない" "断る 断る" "$(guard Read '{"file_path":"/etc/hosts"}') $(guard Read '{"file_path":"/p/../x"}')"
+check "Web と質問を通す" "通す 通す" "$(guard WebFetch '{}') $(guard AskUserQuestion '{}')"
+check "サブエージェントとほかのコネクタは断る" "断る 断る" "$(guard Agent '{}') $(guard mcp__x__send_message '{}')"
+check "更新の前に必ず確認を挟む" '["Bash(~/.local/libexec/tool-updates-notify apply *)"]' "$(/usr/bin/jq -c .permissions.ask "${task}/settings.json")"
 
 echo "成功 ${pass} 件・失敗 ${fail} 件"
 [ "${fail}" = 0 ]

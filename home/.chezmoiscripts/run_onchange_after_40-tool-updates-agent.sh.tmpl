@@ -1,5 +1,5 @@
 #!/bin/bash
-# 古いツールを知らせる LaunchAgent を読み込む。plist が変わったら読み込み直す。
+# ツールの patch を毎日更新する LaunchAgent を読み込む。plist が変わったら読み込み直す。
 # plist hash: {{ include "private_Library/LaunchAgents/com.ykm4.tool-updates-notify.plist.tmpl" | sha256sum }}
 set -eu
 label=com.ykm4.tool-updates-notify

@@ -1,0 +1,30 @@
+{
+  "permissions": {
+    "defaultMode": "default",
+    "allow": [
+      "Bash(~/.local/libexec/tool-updates-notify list)",
+      "Bash(~/.local/libexec/tool-updates-notify skip *)",
+      "WebSearch",
+      "WebFetch",
+      "Artifact",
+      "mcp__claude-artifacts__guide",
+      "mcp__claude-artifacts__get_artifact",
+      "mcp__claude-artifacts__list_files",
+      "mcp__claude-artifacts__read_artifact",
+      "mcp__claude-artifacts__publish_files",
+      "mcp__claude-artifacts__publish_version",
+      "mcp__claude-artifacts__edit_version",
+      "Edit(/summary.html)",
+      "Edit(/artifact-url.txt)"
+    ],
+    "ask": ["Bash(~/.local/libexec/tool-updates-notify apply *)"]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [{ "type": "command", "command": "/bin/bash \"$CLAUDE_PROJECT_DIR/.claude/guard.sh\"" }]
+      }
+    ]
+  }
+}
