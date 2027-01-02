@@ -9,3 +9,5 @@
 .local/libexec/keywrap/firecrawl
 .claude/.ponytail-band
 .claude/rules/ask-user.md
+.local/libexec/tool-updates-notify
+.local/share/tool-updates/.claude

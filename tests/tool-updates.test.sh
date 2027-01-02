@@ -1,12 +1,12 @@
 #!/bin/bash
-# home/dot_local/libexec/executable_tool-updates-notify のテスト
-# 実行: bash tests/tool-updates-notify.test.sh
+# home/dot_local/libexec/executable_tool-updates のテスト
+# 実行: bash tests/tool-updates.test.sh
 # brew・mise・claude・通知・選択の画面は偽物に差し替え、HOME も使い捨てにするので、実物は更新されない。
 # shellcheck disable=SC1090,SC2016,SC2034,SC2154,SC2329 # 偽コマンドの中身は展開させない。変数は読み込んだスクリプトのものを使う。
 set -uo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
-script="${root}/home/dot_local/libexec/executable_tool-updates-notify"
+script="${root}/home/dot_local/libexec/executable_tool-updates"
 work="$(mktemp -d)"
 trap 'rm -rf "${work}"' EXIT
 pass=0 fail=0
@@ -153,7 +153,7 @@ J
   printf '==> Would upgrade 1 requested outdated package\nlibfix 1.0.0 -> 1.0.1 (1MB)\n' >"${FAKE}/dry-libfix"
   printf '==> Would upgrade 1 dependency:\nlibbig 1.9.8 -> 2.0.0\n==> Would upgrade 1 requested outdated package\ntool 0.23.5 -> 0.23.5_1 (1KB)\n' >"${FAKE}/dry-tool"
   printf '==> Would upgrade 1 requested outdated package\nlibbig 1.9.8 -> 2.0.0\n==> Would upgrade 1 dependent\ntool 0.23.5 -> 0.23.5_1 (1KB)\n' >"${FAKE}/dry-libbig"
-  st="${FAKE}/home/.local/state/tool-updates-notify"
+  st="${FAKE}/home/.local/state/tool-updates"
 }
 # 標準出力は ${FAKE}/out、標準エラーは ${FAKE}/err に残し、終了コードを出す。
 run() {
@@ -161,6 +161,7 @@ run() {
     export HOME="${FAKE}/home"
     source "${script}"
     PATH="${stubs}:/usr/bin:/bin"
+    cert="${FAKE}/cert" ca_bundle="${FAKE}/bundle"
     main "$@"
   ) >"${FAKE}/out" 2>"${FAKE}/err"
   echo $?
@@ -169,14 +170,18 @@ run() {
 upgrades() { grep -E '^(mise|brew) upgrade' "${FAKE}/calls" | grep -v -- --dry-run | tr '\n' ';'; }
 names() { "/usr/bin/jq" -r 'map(.name) | join(",")' "$1"; }
 
-# 毎日の更新
+out() { /usr/bin/jq -r "$1" "${FAKE}/out"; }
+
+# patch の更新
 setup daily
-check "毎日の更新は成功する" 0 "$(run)"
+check "patch の更新は成功する" 0 "$(run patch)"
 check "patch だけを、部品も含めて更新し、mise を先にする" "mise upgrade --no-prune --global aws;brew upgrade --formula lima;brew upgrade --formula libfix;" "$(upgrades)"
-check "成功したら通知しない" 0 "$(grep -c . "${FAKE}/notes")"
+check "更新したものを版と一緒に出す" "aws 2.44.5 2.44.11,lima 2.3.1 2.3.2,libfix 1.0.0 1.0.1" "$(out '.updated | map("\(.name) \(.from) \(.to)") | join(",")')"
+check "失敗・確認できないもの・頼む操作が無ければ空にする" "[[],[],[],[]]" "$(/usr/bin/jq -c '[.failed, .changed, .actions, .errors]' "${FAKE}/out")"
+check "Mac の通知を出さない" 0 "$(grep -c . "${FAKE}/notes")"
 check "claude を使わない" 0 "$(grep -c '^claude' "${FAKE}/calls")"
-check "今の版は、残っている版の中で一番新しいもの" 1 "$(grep -c '更新した: lima 2.3.1 → 2.3.2' "${FAKE}/home/Library/Logs/tool-updates-notify.log")"
-check "対象外は patch でも更新せず、ログに残す" 1 "$(grep -c '対象外: stray' "${FAKE}/home/Library/Logs/tool-updates-notify.log")"
+check "今の版は、残っている版の中で一番新しいもの" 1 "$(grep -c '更新した: lima 2.3.1 → 2.3.2' "${FAKE}/home/Library/Logs/tool-updates.log")"
+check "対象外は patch でも更新しない" 0 "$(upgrades | grep -c stray)"
 check "削除の命令を使わない" 0 "$(grep -cE 'autoremove|cleanup|uninstall|(^|[^-])prune' "${FAKE}/calls")"
 check "ロックを残さない" no "$([ -e "${st}/lock" ] && echo yes || echo no)"
 
@@ -200,7 +205,7 @@ check "ID が無ければ断る" 1 "$(run apply)"
 check "断ったときは何も更新しない" "" "$(upgrades)"
 check "選んだものを更新する" 0 "$(run apply formula:tool@0.23.5_1)"
 check "選んだものだけを更新する" "brew upgrade --formula tool;" "$(upgrades)"
-check "更新した ID を出す" '["formula:tool@0.23.5_1"]' "$(/usr/bin/jq -c .updated "${FAKE}/out")"
+check "更新した ID を出す" '["formula:tool@0.23.5_1"]' "$(/usr/bin/jq -c '.updated | map(.id)' "${FAKE}/out")"
 check "済んだものを一覧から除く" "npm:cf,held,app" "$(names "${st}/pending.json")"
 check "済んだものをもう一度は受け付けない" 1 "$(run apply formula:tool@0.23.5_1)"
 
@@ -214,7 +219,7 @@ sed -i '' 's/"current_version":"1.0.1","pinned":true/"current_version":"1.0.2","
 run list >/dev/null
 check "次の版が出たら、また出す" "npm:cf,held,app" "$(names "${st}/pending.json")"
 
-check "知らない引数は断る" 2 "$(run --review)"
+check "知らない引数と、引数の無い起動は断る" "2 2 2" "$(run --review) $(run) $(run patch x)"
 
 # 証明書の束
 ca_setup() { # 名前 dry-run に足す行
@@ -224,64 +229,94 @@ ca_setup() { # 名前 dry-run に足す行
   printf '==> Would upgrade 1 requested outdated package\nca-certificates 2026-12-02 -> 2027-01-05 (1KB)\n%b' "$2" >"${FAKE}/dry-ca-certificates"
 }
 ca_setup ca ''
-run >/dev/null
+echo old >"${FAKE}/cert"; echo new >"${FAKE}/bundle"
+check "入れ直しが要るだけなら失敗にしない" 0 "$(run patch)"
+check "証明書の束が違えば、入れ直しを頼む" 1 "$(out '.actions[]' | grep -c 'sudo /usr/bin/install .*/bundle .*/cert$')"
+cp "${FAKE}/bundle" "${FAKE}/cert"; run patch >/dev/null
+check "入れ直したら頼まない" 0 "$(out '.actions | length')"
 check "ca-certificates を自動で更新する" "brew upgrade --formula ca-certificates;" "$(upgrades)"
 ca_setup ca-drag '==> Would upgrade 1 dependent\nlibbig 1.9.8 -> 2.0.0\n'
-run >/dev/null
+run patch >/dev/null
 check "ほかの大きな更新が一緒なら ca-certificates も更新しない" "" "$(upgrades)"
+
+# patch の結果の記録
+setup history
+summary() { run list >/dev/null; /usr/bin/jq -c "$1" "${FAKE}/out"; }
+check "まだ動いていなければ、終わった日時は無い" null "$(summary .patch.last_finished)"
+touch "${FAKE}/fail-aws"
+run patch >/dev/null
+run patch >/dev/null
+check "更新したものを日時と一緒に出す" '["lima","libfix"] true' "$(summary '.patch.updated | map(.name)') $(out '.patch.updated | all(.at | test("^[0-9-]{10} [0-9:]{5}$"))')"
+check "続いている失敗を 1 件にまとめる" '[["aws",2]]' "$(summary '.patch.failed | map([.name, .count])')"
+echo 'mise WARN Could not check 1 tools for updates: pnpm' >"${FAKE}/mise.err"
+cp "${FAKE}/mise.json" "${FAKE}/mise.bak"; echo '{}' >"${FAKE}/mise.json"
+run patch >/dev/null
+check "確認が欠けた回に出なくても、失敗は直ったとみなさない" '["aws"]' "$(summary '.patch.failed | map(.name)')"
+check "確認できなかったものを出す" '[["mise の 1 件を確認できない",1]]' "$(summary '.patch.errors | map([.message, .count])')"
+: >"${FAKE}/mise.err"; mv "${FAKE}/mise.bak" "${FAKE}/mise.json"; rm "${FAKE}/fail-aws"
+run patch >/dev/null
+check "直った失敗と確認は出さない" '[[],[]]' "$(summary '[.patch.failed, .patch.errors]')"
+check "直った後の更新は出す" 1 "$(summary '.patch.updated | map(select(.name == "aws")) | length')"
+/usr/bin/jq 'map(.time -= 5 * 86400 | .at = "2026-12-28 11:10")' "${st}/runs.json" >"${FAKE}/runs" && cp "${FAKE}/runs" "${st}/runs.json"
+check "4 日より前の結果は出さず、止まっていれば日時で分かる" '[0,"2026-12-28 11:10"]' "$(summary '[(.patch.updated | length), .patch.last_finished]')"
+echo old >"${FAKE}/cert"; echo new >"${FAKE}/bundle"
+check "頼む操作は、今の状態を調べて出す" 1 "$(summary '.patch.actions | length')"
 
 setup changed
 run list >/dev/null
 sed -i '' 's/1\.4\.0/2.0.0/' "${FAKE}/mise.json"
 check "説明と違う版になっていたら失敗にする" 1 "$(run apply mise:npm:cf@1.4.0)"
-check "説明と違う版は更新しない" " mise:npm:cf@1.4.0" "$(upgrades) $(/usr/bin/jq -r '.changed[0]' "${FAKE}/out")"
+check "説明と違う版は更新しない" " mise:npm:cf@1.4.0" "$(upgrades) $(/usr/bin/jq -r '.changed[0].id' "${FAKE}/out")"
 
 setup failures
 touch "${FAKE}/fail-aws"
 echo 'mise WARN Could not check 2 tools for updates: http:gwscli, pnpm' >"${FAKE}/mise.err"
-check "失敗があれば 1 で終わる" 1 "$(run)"
-check "失敗を通知する" 1 "$(grep -c '失敗あり.*mise の 1 件を確認できない、1 件の自動更新に失敗' "${FAKE}/notes")"
+check "失敗があれば 1 で終わる" 1 "$(run patch)"
+check "失敗と、確認できなかったものを出す" "aws mise の 1 件を確認できない" "$(out '"\(.failed[0].name) \(.errors[0])"')"
+check "失敗があっても、更新したものを出す" "lima,libfix" "$(out '.updated | map(.name) | join(",")')"
 check "1 件の失敗で残りを止めない" 1 "$(upgrades | grep -c 'brew upgrade --formula lima')"
 run list >/dev/null
 check "一覧が欠けていることを出す" '["mise の 1 件を確認できない"]' "$(/usr/bin/jq -c .errors "${FAKE}/out")"
 
 setup none
 echo '{}' >"${FAKE}/mise.json"; echo '{"formulae":[],"casks":[]}' >"${FAKE}/brew.json"
-check "古いものが無ければ成功する" 0 "$(run)"
-check "古いものが無ければ通知しない" 0 "$(grep -c . "${FAKE}/notes")"
+check "古いものが無ければ成功する" 0 "$(run patch)"
+check "古いものが無ければ更新したものも空" "[]" "$(/usr/bin/jq -c .updated "${FAKE}/out")"
 run list >/dev/null
 check "古いものが無ければ一覧は空" "[]" "$(/usr/bin/jq -c .waiting "${FAKE}/out")"
 
 setup dry
-check "試運転は成功する" 0 "$(run --dry-run)"
+check "試運転は成功する" 0 "$(run --dry-run patch)"
+check "試運転でも出力は JSON だけにする" 3 "$(out '.updated | length')"
 check "試運転では更新しない" "" "$(upgrades)"
 run --dry-run list >/dev/null
 check "試運転の状態は別の場所に書く" "no yes" "$([ -e "${st}/pending.json" ] && echo yes || echo no) $([ -e "${st}/dry-run/pending.json" ] && echo yes || echo no)"
 
-# ---------- タスクのフォルダで使える道具 ----------
-task="$(dirname "$0")/../home/dot_local/share/tool-updates/dot_claude"
-guard() { # 道具の名前 入力の JSON
-  /usr/bin/jq -cn --arg t "$1" --argjson i "$2" '{tool_name: $t, tool_input: $i}' \
-    | CLAUDE_PROJECT_DIR=/p /bin/bash "${task}/guard.sh" 2>/dev/null && echo 通す || echo 断る
-}
-guard_bash() { guard Bash "$(/usr/bin/jq -cn --arg c "$1" '{command: $c}')"; }
-# 展開させず、許可の規則と同じ書き方のまま渡す。
-# shellcheck disable=SC2088
-cmd='~/.local/libexec/tool-updates-notify'
-check "list を通す" 通す "$(guard_bash "${cmd} list")"
-check "apply を通す" 通す "$(guard_bash "${cmd} apply mise:npm:@hono/cli@1.4.0 formula:eza@0.23.5_1")"
-check "skip を通す" 通す "$(guard_bash "${cmd} skip formula:openssl@4@4.0.1")"
-check "引数の無い起動は断る" 断る "$(guard_bash "${cmd}")"
-check "ほかのコマンドは断る" 断る "$(guard_bash 'brew upgrade')"
-check "つないだコマンドは断る" 断る "$(guard_bash "${cmd} list; id")"
-check "改行でつないだコマンドは断る" 断る "$(guard_bash "${cmd} list"$'\n'id)"
-check "ID の中の置き換えは断る" 断る "$(guard_bash "${cmd}"' apply formula:$(id)@1')"
-check "ページへの書き込みを通す" 通す "$(guard Write '{"file_path":"/p/summary.html"}')"
-check "設定への書き込みは断る" 断る "$(guard Edit '{"file_path":"/p/.claude/settings.json"}')"
-check "フォルダの外は読ませない" "断る 断る" "$(guard Read '{"file_path":"/etc/hosts"}') $(guard Read '{"file_path":"/p/../x"}')"
-check "Web と質問を通す" "通す 通す" "$(guard WebFetch '{}') $(guard AskUserQuestion '{}')"
-check "サブエージェントとほかのコネクタは断る" "断る 断る" "$(guard Agent '{}') $(guard mcp__x__send_message '{}')"
-check "更新の前に必ず確認を挟む" '["Bash(~/.local/libexec/tool-updates-notify apply *)"]' "$(/usr/bin/jq -c .permissions.ask "${task}/settings.json")"
+# ---------- LaunchAgent の入れ替え ----------
+setup agent
+stub launchctl <<'S'
+f="${FAKE}/loaded"
+case "$1" in
+  print) grep -qxF "${2##*/}" "${f}" ;;
+  bootout) grep -vxF "${2##*/}" "${f}" >"${f}.new"; mv "${f}.new" "${f}" ;;
+  bootstrap) basename "$3" .plist >>"${f}"; [ -e "$3" ] ;;
+esac
+S
+agents="${FAKE}/home/Library/LaunchAgents"; old_st="${st}-notify"
+mkdir -p "${agents}" "${old_st}"
+touch "${agents}/com.ykm4.tool-updates-notify.plist" "${agents}/com.ykm4.tool-updates.plist"
+echo com.ykm4.tool-updates-notify >"${FAKE}/loaded"
+echo '["formula:held@1.0.1"]' >"${old_st}/skipped.json"; echo 前の記録 >"${FAKE}/home/Library/Logs/tool-updates-notify.log"
+# テンプレートの記法は plist のハッシュのコメントだけなので、そのまま動かせる。
+agent() { HOME="${FAKE}/home" PATH="${stubs}:/usr/bin:/bin" /bin/bash "${root}/home/.chezmoiscripts/run_onchange_after_40-tool-updates-agent.sh.tmpl"; }
+agent
+check "古い LaunchAgent を外し、新しいものだけを登録する" "com.ykm4.tool-updates" "$(cat "${FAKE}/loaded")"
+check "古い plist を消す" "com.ykm4.tool-updates.plist" "$(ls "${agents}")"
+run list >/dev/null
+check "見送りの記録を引き継ぐ" 0 "$(out '.waiting | map(select(.name == "held")) | length')"
+check "ログを引き継ぐ" 1 "$(grep -c 前の記録 "${FAKE}/home/Library/Logs/tool-updates.log")"
+agent
+check "もう一度動かしても 1 つだけにする" "com.ykm4.tool-updates" "$(cat "${FAKE}/loaded")"
 
 echo "成功 ${pass} 件・失敗 ${fail} 件"
 [ "${fail}" = 0 ]

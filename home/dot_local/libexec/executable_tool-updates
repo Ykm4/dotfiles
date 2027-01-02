@@ -1,29 +1,29 @@
 #!/bin/bash
 # グローバルの mise ツールと Homebrew の formula・cask のうち、古くなったものを調べて更新する。
-# patch は LaunchAgent の com.ykm4.tool-updates-notify が毎日 11:10 に自動で更新する。claude にもアプリにも頼らない。
-# minor・major などは、水曜と土曜に Claude アプリのスケジュール済みタスクが説明し、ユーザーが会話で選んだものだけを更新する。
-# 手順はタスクの指示の欄に、使える道具の制限は ~/.local/share/tool-updates/.claude にある。
+# patch は LaunchAgent の com.ykm4.tool-updates が毎日 11:10 に自動で更新し、結果を記録する。Claude には頼らない。
+# 水曜と土曜に Claude の定期タスクが list を動かし、patch の結果を知らせ、minor・major などを説明する。
+# minor・major などは、ユーザーが会話で選んだものだけを更新する。
 #
 # 選んでもらうのは、自分で名指しして入れたもの（mise のグローバル設定・Brewfile・brew leaves --installed-on-request）だけにする。
 # ほかのツールが使う部品は、patch だけを自動で入れる。部品の minor・major は、親と一緒に上がるときか、tools:update で上げる。
 # 名指しの記録も親も無いものは更新せず、ログと一覧に名前だけを出す。
 #
 # 使い方:
-#   tool-updates-notify               patch を更新する。失敗したときだけ Mac の通知で知らせる
-#   tool-updates-notify list          判断待ちの一覧を JSON で出し、記録する（更新はしない）
-#   tool-updates-notify apply ID...   直前の list に出た項目だけを更新する。1 つでも一覧に無い ID があれば、何も更新しない
-#   tool-updates-notify skip ID...    次の版が出るまで list に出さない
-# ID は list が出す「種類:名前@新しい版」である。先に --dry-run を付けると、更新せずに、何をするかだけを表示する（状態・ログも別にする）。
+#   tool-updates patch         patch を更新し、結果を記録する
+#   tool-updates list          判断待ちの一覧と、直近 4 日の patch の結果を出す（更新はしない）
+#   tool-updates apply ID...   直前の list に出た項目だけを更新する。1 つでも一覧に無い ID があれば、何も更新しない
+#   tool-updates skip ID...    次の版が出るまで list に出さない
+# ID は list が出す「種類:名前@新しい版」である。先に --dry-run を付けると、更新せずに、何をするかだけを出す（状態・ログも別にする）。
 #
 # 削除（autoremove・cleanup・prune・uninstall）はしない。古い版の掃除は mise の tools:update で行う。
-# テストは tests/tool-updates-notify.test.sh にある。
+# テストは tests/tool-updates.test.sh にある。
 # shellcheck disable=SC2016 # 一重引用符の中の $ は jq の変数であり、シェルには展開させない。
 set -uo pipefail
 
-# launchd の PATH には Homebrew が無いので、ここで決める。
+# 呼び出し元の環境によらず同じ結果になるよう、PATH をここで決める。
 export PATH="/opt/homebrew/bin:/usr/local/bin:${HOME}/.local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 export LC_ALL=en_US.UTF-8
-# launchd と通知のクリックでは .zshenv が読まれないので、brew の設定もここで決める。
+# .zshenv が読まれない呼び出し方もあるので、brew の設定もここで決める。
 # VERIFY_ATTESTATIONS・NO_AUTOREMOVE・BUNDLE_FILE_GLOBAL は .zshenv と同じ値にする。
 export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 HOMEBREW_NO_AUTOREMOVE=1
 export HOMEBREW_BUNDLE_FILE_GLOBAL="${HOME}/.Brewfile"
@@ -35,6 +35,9 @@ unset SUDO_ASKPASS
 jq=/usr/bin/jq
 # 1 件の更新の上限（秒）
 upgrade_limit=900
+# macOS の証明書の束と、その元になる Homebrew の束
+cert=/etc/ssl/cert.pem
+ca_bundle=/opt/homebrew/opt/ca-certificates/share/ca-certificates/cacert.pem
 
 dry_run=0
 failures=()
@@ -48,18 +51,18 @@ tmp=""
 init() {
   # 呼び出した場所のプロジェクト設定に影響されないようにする。
   cd "${HOME}" || exit 1
-  state="${HOME}/.local/state/tool-updates-notify"
-  log="${HOME}/Library/Logs/tool-updates-notify.log"
+  state="${HOME}/.local/state/tool-updates"
+  log="${HOME}/Library/Logs/tool-updates.log"
   if [ "${dry_run}" = 1 ]; then
     state="${state}/dry-run"
-    log="${HOME}/Library/Logs/tool-updates-notify.dry-run.log"
+    log="${HOME}/Library/Logs/tool-updates.dry-run.log"
   fi
   mkdir -p "${state}" || exit 1
   tmp="$(mktemp -d)" || exit 1
   trap cleanup EXIT
-  # skipped.json は見送った版、pending.json は直前の list が出した判断待ちの一覧である。
+  # skipped.json は見送った版、pending.json は直前の list が出した判断待ちの一覧、runs.json は patch の実行の記録である。
   local f
-  for f in skipped:'[]' pending:'[]'; do
+  for f in skipped:'[]' pending:'[]' runs:'[]'; do
     "${jq}" -e . "${state}/${f%%:*}.json" >/dev/null 2>&1 || printf '%s\n' "${f#*:}" >"${state}/${f%%:*}.json"
   done
 }
@@ -71,7 +74,7 @@ cleanup() {
 
 say() {
   printf '%s\n' "$*" >>"${log}"
-  [ "${dry_run}" = 1 ] && printf '%s\n' "$*"
+  [ "${dry_run}" = 1 ] && printf '%s\n' "$*" >&2
   return 0
 }
 
@@ -123,24 +126,6 @@ run_limited() {
     exit 124 if $timed_out;
     exit(($status & 127) ? 128 + ($status & 127) : $status >> 8);
   ' "$@" </dev/null
-}
-
-# 押すとログを開く。
-notify() {
-  local title="$1"
-  [ "${dry_run}" = 1 ] && title="【試運転】${title}"
-  say "通知: ${title} / $2"
-  if ! terminal-notifier -title "${title}" -message "$2" -group tool-updates-notify \
-    -open "file://${log}" >"${tmp}/notify.out" 2>&1; then
-    { echo "terminal-notifier が失敗した:"; cat "${tmp}/notify.out"; } >>"${log}"
-    /usr/bin/osascript -e 'on run argv' -e 'display notification (item 2 of argv) with title (item 1 of argv)' -e 'end run' \
-      "${title}" "$2" >>"${log}" 2>&1
-  fi
-}
-
-# 名前の一覧を、標準入力の JSON 配列から作る。7 件目からは「ほか」にまとめる。
-short_names() {
-  "${jq}" -r '[.[].name] | (.[:6] | join(", ")) + (if length > 6 then " ほか" else "" end)'
 }
 
 # ------------------------------------------------------------
@@ -381,34 +366,76 @@ upgrade_all() {
 }
 
 # ------------------------------------------------------------
-# 毎日の更新
+# 4 つの入口
 # ------------------------------------------------------------
 
-run_daily() {
-  local message="" reason
-  say "== $(date '+%Y-%m-%d %H:%M:%S') patch の更新"
-  if ! acquire_lock 1800; then
-    notify "ツールの更新に失敗" "前の更新がまだ動いている"
-    return 1
+lock_or_fail() {
+  acquire_lock 300 && return 0
+  echo "別の更新が動いている。終わってからやり直す。" >&2
+  return 1
+}
+
+# ユーザーの操作が要ることを JSON の配列で出す。済めば出なくなるよう、記録せずに毎回調べる。
+user_actions() {
+  local -a actions=()
+  # /etc/ssl/cert.pem は Homebrew の束の写しで、書き込みに sudo が要る。
+  if [ -r "${ca_bundle}" ] && ! cmp -s "${cert}" "${ca_bundle}"; then
+    actions+=("${cert} が Homebrew の証明書の束と違う。端末で次を実行して入れ直す: sudo /usr/bin/install -S -m 0644 -o root -g wheel ${ca_bundle} ${cert}")
   fi
+  "${jq}" -n '$ARGS.positional' --args ${actions[@]+"${actions[@]}"}
+}
+
+# 更新の結果を JSON で出す。引数は、更新しようとした項目の JSON 配列のファイル。
+#   updated: 更新した、failed: 失敗した、changed: 調べた後に版が変わったので更新しなかった
+#   actions: ユーザーの操作が要ること、errors: 確認できなかったこと
+report() {
+  "${jq}" -n --slurpfile items "$1" --rawfile updated "${tmp}/done" --rawfile failed "${tmp}/failed" --rawfile changed "${tmp}/changed" \
+    --arg log "${log}" --argjson actions "$(user_actions)" \
+    'def pick($ids): ($ids | split("\n")) as $ids | [$items[0][] | select(.id as $id | $ids | index($id)) | {id, source, name, from, to, together}];
+    {updated: pick($updated), failed: pick($failed), changed: pick($changed), actions: $actions, errors: $ARGS.positional, log: $log}' \
+    --args ${failures[@]+"${failures[@]}"}
+}
+
+# patch の実行を 1 件記録する。30 日より古いものは捨てる。
+record_run() {
+  "${jq}" --slurpfile result "$1" --argjson now "$(date +%s)" --arg at "$(date '+%Y-%m-%d %H:%M')" \
+    'map(select(.time > $now - 30 * 86400)) + [{time: $now, at: $at} + ($result[0] | {updated, failed, errors})]' \
+    "${state}/runs.json" | save_state runs
+}
+
+# 直近 4 日の patch の結果をまとめる（土曜の次の確認が水曜なので 4 日）。
+#   last_finished: 最後に実行が終わった日時。毎日の実行が止まっていれば古いままになる。
+#   failed・errors: まだ直っていないものだけを 1 件にまとめ、続いた回数（count）と最後の日時（last）を付ける。
+patch_summary() {
+  "${jq}" --argjson now "$(date +%s)" --argjson actions "$(user_actions)" '
+    def key: "\(.source):\(.name)";
+    (map(select(.time > $now - 4 * 86400))) as $runs
+    | {last_finished: (last.at // null),
+       updated: [$runs[] | .at as $at | .updated[] | {name, from, to, together, at: $at}],
+       failed: [[$runs[].failed[] | key] | unique[] as $key
+         # 更新できたか、確認が欠けていない回に失敗が出なければ、直ったとみなす。
+         | ([$runs[] | select(any(.updated[]; key == $key) or (.errors == [] and all(.failed[]; key != $key))) | .time] | last // 0) as $fixed
+         | [$runs[] | select(.time > $fixed) | .at as $at | .failed[] | select(key == $key) | {name, from, to, last: $at}]
+         | select(. != []) | last + {count: length}],
+       errors: [($runs | last // {errors: []}) as $latest | $latest.errors[] as $message
+         | {message: $message, last: $latest.at, count: ([$runs[] | select(.errors | index($message))] | length)}],
+       actions: $actions}' "${state}/runs.json"
+}
+
+run_patch() {
+  lock_or_fail || return 1
+  say "== $(date '+%Y-%m-%d %H:%M:%S') patch の更新"
   collect
   plan
   column -t -s "$(printf '\t')" "${tmp}/list" >>"${log}"
-  "${jq}" -r '.[] | select(.scope == "none") | "対象外: \(.name) \(.from) → \(.to)（\(.reason)）"' "${tmp}/items.json" >>"${log}"
-
   "${jq}" '[.[] | select(.auto)]' "${tmp}/items.json" >"${tmp}/auto.json"
   upgrade_all <"${tmp}/auto.json"
-  [ -s "${tmp}/failed" ] && failures+=("$(grep -c . "${tmp}/failed") 件の自動更新に失敗")
+  [ "${#failures[@]}" -gt 0 ] && log_failures
   trim_log
-  [ "${#failures[@]}" = 0 ] && return 0
-
-  "${jq}" --rawfile finished "${tmp}/done" '($finished | split("\n")) as $d | [.[] | select(.id as $id | $d | index($id))]' \
-    "${tmp}/auto.json" >"${tmp}/updated.json"
-  message="$(short_names <"${tmp}/updated.json")"
-  reason="$(printf '%s、' "${failures[@]}")"
-  log_failures
-  notify "ツールの更新で失敗あり" "${reason%、}${message:+ / 更新済み: ${message}}"
-  return 1
+  report "${tmp}/auto.json" >"${tmp}/result.json"
+  record_run "${tmp}/result.json" || say "結果を記録できない"
+  cat "${tmp}/result.json"
+  [ ! -s "${tmp}/failed" ] && [ "${#failures[@]}" = 0 ]
 }
 
 log_failures() {
@@ -418,14 +445,10 @@ log_failures() {
   { echo "-- mise の標準エラー"; cat "${tmp}/mise.err"; echo "-- brew の標準エラー"; cat "${tmp}/brew.err"; } >>"${log}"
 }
 
-# ------------------------------------------------------------
-# 会話からの確認と更新（Claude アプリのタスクが使う）
-# ------------------------------------------------------------
-
 # 判断待ちの一覧を JSON で出す。errors が空でなければ、一覧が欠けているかもしれない。
 run_list() {
   echo "== $(date '+%Y-%m-%d %H:%M:%S') 判断待ちの確認" >>"${log}"
-  acquire_lock 300 || { echo "別の更新が動いている。終わってからやり直す。" >&2; return 1; }
+  lock_or_fail || return 1
   collect
   plan
   # 見送った版は、次の版が出るまで出さない。ID に新しい版が入っているので、版が変われば別の項目になる。
@@ -442,8 +465,8 @@ run_list() {
   fi
   trim_log
   # bash 3.2 では空の配列をそのまま展開できないので、要素があるときだけ展開する。
-  "${jq}" -n --slurpfile waiting "${tmp}/waiting.json" --slurpfile items "${tmp}/items.json" \
-    '{waiting: ($waiting[0] | map(del(.auto, .scope))),
+  "${jq}" -n --slurpfile waiting "${tmp}/waiting.json" --slurpfile items "${tmp}/items.json" --argjson patch "$(patch_summary)" \
+    '{patch: $patch, waiting: ($waiting[0] | map(del(.auto, .scope))),
       parts: [$items[0][] | select(.scope == "part" and (.auto | not)) | {name, from, to}],
       unmanaged: [$items[0][] | select(.scope == "none") | {name, from, to}],
       errors: $ARGS.positional}' --args ${failures[@]+"${failures[@]}"}
@@ -469,7 +492,7 @@ drop_pending() {
 
 run_apply() {
   local blocked
-  acquire_lock 300 || { echo "別の更新が動いている。終わってからやり直す。" >&2; return 1; }
+  lock_or_fail || return 1
   pick_pending "$@" >"${tmp}/selected.json" || return 1
   blocked="$("${jq}" -r '[.[] | select(.selectable | not) | "\(.name)（\(.reason)）"] | join("、")' "${tmp}/selected.json")"
   if [ -n "${blocked}" ]; then
@@ -480,13 +503,12 @@ run_apply() {
   upgrade_all <"${tmp}/selected.json"
   trim_log
   drop_pending <"${tmp}/done"
-  "${jq}" -n --rawfile updated "${tmp}/done" --rawfile failed "${tmp}/failed" --rawfile changed "${tmp}/changed" --arg log "${log}" \
-    'def ids: split("\n") | map(select(. != "")); {updated: ($updated | ids), failed: ($failed | ids), changed: ($changed | ids), log: $log}'
+  report "${tmp}/selected.json"
   [ ! -s "${tmp}/failed" ] && [ ! -s "${tmp}/changed" ]
 }
 
 run_skip() {
-  acquire_lock 300 || { echo "別の更新が動いている。終わってからやり直す。" >&2; return 1; }
+  lock_or_fail || return 1
   pick_pending "$@" >"${tmp}/skip.json" || return 1
   "${jq}" --slurpfile skip "${tmp}/skip.json" '(. + [$skip[0][].id]) | unique' "${state}/skipped.json" | save_state skipped || return 1
   echo "$(date '+%Y-%m-%d %H:%M:%S') 見送り: $*" >>"${log}"
@@ -495,20 +517,18 @@ run_skip() {
 }
 
 main() {
-  local mode=daily
+  local mode
   if [ "${1:-}" = --dry-run ]; then
     dry_run=1
     shift
   fi
-  if [ $# -gt 0 ]; then
-    mode="$1"
-    shift
-    case "${mode}" in
-      list) [ $# = 0 ] || { echo "list に引数は無い" >&2; exit 2; } ;;
-      apply | skip) ;;
-      *) echo "未知の引数: ${mode}" >&2; exit 2 ;;
-    esac
-  fi
+  mode="${1:-}"
+  case "${mode}" in
+    patch | list) [ $# = 1 ] || { echo "${mode} に引数は無い" >&2; exit 2; } ;;
+    apply | skip) ;;
+    *) echo "使い方: tool-updates [--dry-run] patch | list | apply ID... | skip ID..." >&2; exit 2 ;;
+  esac
+  shift
   init
   "run_${mode}" "$@"
 }
