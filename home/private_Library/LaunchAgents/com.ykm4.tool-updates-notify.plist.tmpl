@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>com.ykm4.tool-updates-notify</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>{{ .chezmoi.homeDir }}/.local/libexec/tool-updates-notify</string>
+	</array>
+	<!-- 月〜金の 11:10。スリープ中に過ぎたら、次に起きたときに 1 回動く。 -->
+	<key>StartCalendarInterval</key>
+	<array>
+{{- range $day := list 1 2 3 4 5 }}
+		<dict>
+			<key>Weekday</key>
+			<integer>{{ $day }}</integer>
+			<key>Hour</key>
+			<integer>11</integer>
+			<key>Minute</key>
+			<integer>10</integer>
+		</dict>
+{{- end }}
+	</array>
+	<!-- 普段は何も出ない。スクリプトが起動できなかったときなどの出力を残す。 -->
+	<key>StandardOutPath</key>
+	<string>{{ .chezmoi.homeDir }}/Library/Logs/tool-updates-notify.launchd.log</string>
+	<key>StandardErrorPath</key>
+	<string>{{ .chezmoi.homeDir }}/Library/Logs/tool-updates-notify.launchd.log</string>
+</dict>
+</plist>

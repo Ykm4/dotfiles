@@ -1,0 +1,102 @@
+#!/bin/bash
+# グローバルの mise ツールと Homebrew の formula・cask のうち、古くなったものを調べて macOS の通知で知らせる。
+# LaunchAgent の com.ykm4.tool-updates-notify が平日の 11:10 に起動する。
+# 調べるだけで、更新・インストール・削除はしない。更新は mise の tools:update で行う。
+# 古いものが無ければ通知しない。確認に失敗したときは「更新なし」と区別するため、失敗したと通知する。
+set -uo pipefail
+
+# launchd の PATH には Homebrew が無いので、ここで決める。
+export PATH="/opt/homebrew/bin:/usr/local/bin:${HOME}/.local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+export LC_ALL=en_US.UTF-8
+# 呼び出した場所のプロジェクト設定に影響されないようにする。
+cd "${HOME}" || exit 1
+
+log="${HOME}/Library/Logs/tool-updates-notify.log"
+# mise に依存しないよう、macOS 付属の jq を使う。
+jq=/usr/bin/jq
+
+tmp="$(mktemp -d)" || exit 1
+trap 'rm -rf "${tmp}"' EXIT
+
+failures=()
+
+notify() {
+  # クリックするとログを開く。
+  if ! terminal-notifier -title "$1" -message "$2" -group tool-updates-notify \
+    -open "file://${log}" >"${tmp}/notify.out" 2>&1; then
+    { echo "terminal-notifier が失敗した:"; cat "${tmp}/notify.out"; } >>"${log}"
+    /usr/bin/osascript -e 'on run argv' -e 'display notification (item 2 of argv) with title (item 1 of argv)' -e 'end run' \
+      "$1" "$2" >>"${log}" 2>&1
+  fi
+}
+
+# スリープからの復帰直後は通信がまだ使えないことがあるので、最大 5 分待つ。
+# それでも使えなければそのまま進み、下の検査で失敗として扱う。
+for ((i = 0; i < 30; i++)); do
+  /usr/bin/curl -fsS --max-time 5 -o /dev/null -I https://formulae.brew.sh/ 2>/dev/null && break
+  sleep 10
+done
+
+# mise
+# グローバル設定で指定した版の範囲で上げられるものだけを対象にする（指定が 24 の node に 26 系は出さない）。
+# 通信に失敗しても終了コード 0 で {} を返すので、標準エラーの「Could not check」も見る。
+# http バックエンド（gwscli）は版の一覧が無く、常に確認できないので失敗に数えない。
+echo '{}' >"${tmp}/mise.json"
+if ! mise outdated --global --json >"${tmp}/mise.out" 2>"${tmp}/mise.err"; then
+  failures+=("mise outdated が失敗")
+elif ! "${jq}" -e 'type == "object"' "${tmp}/mise.out" >/dev/null 2>&1; then
+  failures+=("mise の出力を解析できない")
+else
+  cp "${tmp}/mise.out" "${tmp}/mise.json"
+  unchecked="$(sed -nE 's/.*Could not check [0-9]+ tools? for updates: //p' "${tmp}/mise.err" \
+    | tr ',' '\n' | sed 's/^ *//' | grep -v '^http:' | grep -c .)"
+  [ "${unchecked}" -gt 0 ] && failures+=("mise の ${unchecked} 件を確認できない")
+fi
+
+# Homebrew
+# NO_AUTO_UPDATE で Homebrew 本体の自動更新を止め、FORCE_API_AUTO_UPDATE で版の情報だけを取り直す。
+# 取り直しに失敗しても古い情報で終了コード 0 になるので、標準エラーの警告も見る。
+echo '{"formulae":[],"casks":[]}' >"${tmp}/brew.json"
+if ! HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_FORCE_API_AUTO_UPDATE=1 HOMEBREW_NO_ENV_HINTS=1 \
+  brew outdated --json=v2 >"${tmp}/brew.out" 2>"${tmp}/brew.err"; then
+  failures+=("brew outdated が失敗")
+elif ! "${jq}" -e '(.formulae | type == "array") and (.casks | type == "array")' "${tmp}/brew.out" >/dev/null 2>&1; then
+  failures+=("brew の出力を解析できない")
+else
+  cp "${tmp}/brew.out" "${tmp}/brew.json"
+  grep -q 'falling back to cached version' "${tmp}/brew.err" && failures+=("brew の版の情報を取り直せない")
+fi
+
+# 種類・名前・今の版・新しい版・補足のタブ区切り
+"${jq}" -r 'to_entries[].value
+  | ["mise", .name, .current // "未導入", .latest, ""] | @tsv' \
+  "${tmp}/mise.json" >"${tmp}/list" || failures+=("mise の一覧を作れない")
+"${jq}" -r '(.formulae[] | ["formula"] + [.name, (.installed_versions | join(",")), .current_version, (if .pinned then "pin 済み" else "" end)]),
+  (.casks[] | ["cask"] + [.name, ([.installed_versions] | flatten | join(",")), .current_version, ""]) | @tsv' \
+  "${tmp}/brew.json" >>"${tmp}/list" || failures+=("brew の一覧を作れない")
+
+count="$(grep -c . "${tmp}/list")"
+# 名指しで入れたツールが多い mise を先に出す。
+names="$(cut -f2 "${tmp}/list" | head -n 6 | paste -sd, - | sed 's/,/, /g')"
+[ "${count}" -gt 6 ] && names="${names} ほか"
+
+{
+  echo "== $(date '+%Y-%m-%d %H:%M:%S') 古いツール ${count} 件"
+  column -t -s "$(printf '\t')" "${tmp}/list"
+  if [ "${#failures[@]}" -gt 0 ]; then
+    printf '失敗: %s\n' "${failures[@]}"
+    echo "-- mise の標準エラー"; cat "${tmp}/mise.err"
+    echo "-- brew の標準エラー"; cat "${tmp}/brew.err"
+  fi
+  echo
+} >>"${log}"
+# ログは新しい 2000 行だけ残す。
+tail -n 2000 "${log}" >"${tmp}/log" && cat "${tmp}/log" >"${log}"
+
+if [ "${#failures[@]}" -gt 0 ]; then
+  reason="$(printf '%s、' "${failures[@]}")"
+  notify "ツールの更新確認に失敗" "${reason%、}。見つかった古いツールは ${count} 件"
+  exit 1
+fi
+[ "${count}" -gt 0 ] && notify "古いツールが ${count} 件" "${names}"
+exit 0

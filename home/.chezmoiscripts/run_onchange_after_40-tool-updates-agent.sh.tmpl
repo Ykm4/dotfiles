@@ -1,0 +1,15 @@
+#!/bin/bash
+# 古いツールを知らせる LaunchAgent を読み込む。plist が変わったら読み込み直す。
+# plist hash: {{ include "private_Library/LaunchAgents/com.ykm4.tool-updates-notify.plist.tmpl" | sha256sum }}
+set -eu
+label=com.ykm4.tool-updates-notify
+domain="gui/$(id -u)"
+if launchctl print "$domain/$label" >/dev/null 2>&1; then
+  launchctl bootout "$domain/$label"
+  # bootout の完了前に bootstrap すると失敗するので、消えるまで待つ。
+  for _ in 1 2 3 4 5 6 7 8 9 10; do
+    launchctl print "$domain/$label" >/dev/null 2>&1 || break
+    sleep 0.5
+  done
+fi
+launchctl bootstrap "$domain" "$HOME/Library/LaunchAgents/$label.plist"
