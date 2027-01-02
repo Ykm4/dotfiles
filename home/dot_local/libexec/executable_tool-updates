@@ -1,16 +1,15 @@
 #!/bin/bash
 # グローバルの mise ツールと Homebrew の formula・cask のうち、古くなったものを調べて更新する。
-# patch は LaunchAgent の com.ykm4.tool-updates が毎日 11:10 に自動で更新し、結果を記録する。Claude には頼らない。
-# 水曜と土曜に Claude の定期タスクが list を動かし、patch の結果を知らせ、minor・major などを説明する。
-# minor・major などは、ユーザーが会話で選んだものだけを更新する。
+# Claude の定期タスクが、この Mac につないで動かす。
+# patch は毎日自動で更新し、minor・major などは、ユーザーが会話で選んだものだけを更新する。
 #
 # 選んでもらうのは、自分で名指しして入れたもの（mise のグローバル設定・Brewfile・brew leaves --installed-on-request）だけにする。
 # ほかのツールが使う部品は、patch だけを自動で入れる。部品の minor・major は、親と一緒に上がるときか、tools:update で上げる。
 # 名指しの記録も親も無いものは更新せず、ログと一覧に名前だけを出す。
 #
 # 使い方:
-#   tool-updates patch         patch を更新し、結果を記録する
-#   tool-updates list          判断待ちの一覧と、直近 4 日の patch の結果を出す（更新はしない）
+#   tool-updates patch         patch を更新し、結果を出す
+#   tool-updates list          判断待ちの一覧を出し、記録する（更新はしない）
 #   tool-updates apply ID...   直前の list に出た項目だけを更新する。1 つでも一覧に無い ID があれば、何も更新しない
 #   tool-updates skip ID...    次の版が出るまで list に出さない
 # ID は list が出す「種類:名前@新しい版」である。先に --dry-run を付けると、更新せずに、何をするかだけを出す（状態・ログも別にする）。
@@ -60,9 +59,9 @@ init() {
   mkdir -p "${state}" || exit 1
   tmp="$(mktemp -d)" || exit 1
   trap cleanup EXIT
-  # skipped.json は見送った版、pending.json は直前の list が出した判断待ちの一覧、runs.json は patch の実行の記録である。
+  # skipped.json は見送った版、pending.json は直前の list が出した判断待ちの一覧である。
   local f
-  for f in skipped:'[]' pending:'[]' runs:'[]'; do
+  for f in skipped:'[]' pending:'[]'; do
     "${jq}" -e . "${state}/${f%%:*}.json" >/dev/null 2>&1 || printf '%s\n' "${f#*:}" >"${state}/${f%%:*}.json"
   done
 }
@@ -375,7 +374,7 @@ lock_or_fail() {
   return 1
 }
 
-# ユーザーの操作が要ることを JSON の配列で出す。済めば出なくなるよう、記録せずに毎回調べる。
+# ユーザーの操作が要ることを JSON の配列で出す。済むまで、patch と apply のたびに出す。
 user_actions() {
   local -a actions=()
   # /etc/ssl/cert.pem は Homebrew の束の写しで、書き込みに sudo が要る。
@@ -396,32 +395,6 @@ report() {
     --args ${failures[@]+"${failures[@]}"}
 }
 
-# patch の実行を 1 件記録する。30 日より古いものは捨てる。
-record_run() {
-  "${jq}" --slurpfile result "$1" --argjson now "$(date +%s)" --arg at "$(date '+%Y-%m-%d %H:%M')" \
-    'map(select(.time > $now - 30 * 86400)) + [{time: $now, at: $at} + ($result[0] | {updated, failed, errors})]' \
-    "${state}/runs.json" | save_state runs
-}
-
-# 直近 4 日の patch の結果をまとめる（土曜の次の確認が水曜なので 4 日）。
-#   last_finished: 最後に実行が終わった日時。毎日の実行が止まっていれば古いままになる。
-#   failed・errors: まだ直っていないものだけを 1 件にまとめ、続いた回数（count）と最後の日時（last）を付ける。
-patch_summary() {
-  "${jq}" --argjson now "$(date +%s)" --argjson actions "$(user_actions)" '
-    def key: "\(.source):\(.name)";
-    (map(select(.time > $now - 4 * 86400))) as $runs
-    | {last_finished: (last.at // null),
-       updated: [$runs[] | .at as $at | .updated[] | {name, from, to, together, at: $at}],
-       failed: [[$runs[].failed[] | key] | unique[] as $key
-         # 更新できたか、確認が欠けていない回に失敗が出なければ、直ったとみなす。
-         | ([$runs[] | select(any(.updated[]; key == $key) or (.errors == [] and all(.failed[]; key != $key))) | .time] | last // 0) as $fixed
-         | [$runs[] | select(.time > $fixed) | .at as $at | .failed[] | select(key == $key) | {name, from, to, last: $at}]
-         | select(. != []) | last + {count: length}],
-       errors: [($runs | last // {errors: []}) as $latest | $latest.errors[] as $message
-         | {message: $message, last: $latest.at, count: ([$runs[] | select(.errors | index($message))] | length)}],
-       actions: $actions}' "${state}/runs.json"
-}
-
 run_patch() {
   lock_or_fail || return 1
   say "== $(date '+%Y-%m-%d %H:%M:%S') patch の更新"
@@ -432,9 +405,7 @@ run_patch() {
   upgrade_all <"${tmp}/auto.json"
   [ "${#failures[@]}" -gt 0 ] && log_failures
   trim_log
-  report "${tmp}/auto.json" >"${tmp}/result.json"
-  record_run "${tmp}/result.json" || say "結果を記録できない"
-  cat "${tmp}/result.json"
+  report "${tmp}/auto.json"
   [ ! -s "${tmp}/failed" ] && [ "${#failures[@]}" = 0 ]
 }
 
@@ -465,8 +436,8 @@ run_list() {
   fi
   trim_log
   # bash 3.2 では空の配列をそのまま展開できないので、要素があるときだけ展開する。
-  "${jq}" -n --slurpfile waiting "${tmp}/waiting.json" --slurpfile items "${tmp}/items.json" --argjson patch "$(patch_summary)" \
-    '{patch: $patch, waiting: ($waiting[0] | map(del(.auto, .scope))),
+  "${jq}" -n --slurpfile waiting "${tmp}/waiting.json" --slurpfile items "${tmp}/items.json" \
+    '{waiting: ($waiting[0] | map(del(.auto, .scope))),
       parts: [$items[0][] | select(.scope == "part" and (.auto | not)) | {name, from, to}],
       unmanaged: [$items[0][] | select(.scope == "none") | {name, from, to}],
       errors: $ARGS.positional}' --args ${failures[@]+"${failures[@]}"}

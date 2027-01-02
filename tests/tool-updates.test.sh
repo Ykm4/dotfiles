@@ -239,29 +239,6 @@ ca_setup ca-drag '==> Would upgrade 1 dependent\nlibbig 1.9.8 -> 2.0.0\n'
 run patch >/dev/null
 check "ほかの大きな更新が一緒なら ca-certificates も更新しない" "" "$(upgrades)"
 
-# patch の結果の記録
-setup history
-summary() { run list >/dev/null; /usr/bin/jq -c "$1" "${FAKE}/out"; }
-check "まだ動いていなければ、終わった日時は無い" null "$(summary .patch.last_finished)"
-touch "${FAKE}/fail-aws"
-run patch >/dev/null
-run patch >/dev/null
-check "更新したものを日時と一緒に出す" '["lima","libfix"] true' "$(summary '.patch.updated | map(.name)') $(out '.patch.updated | all(.at | test("^[0-9-]{10} [0-9:]{5}$"))')"
-check "続いている失敗を 1 件にまとめる" '[["aws",2]]' "$(summary '.patch.failed | map([.name, .count])')"
-echo 'mise WARN Could not check 1 tools for updates: pnpm' >"${FAKE}/mise.err"
-cp "${FAKE}/mise.json" "${FAKE}/mise.bak"; echo '{}' >"${FAKE}/mise.json"
-run patch >/dev/null
-check "確認が欠けた回に出なくても、失敗は直ったとみなさない" '["aws"]' "$(summary '.patch.failed | map(.name)')"
-check "確認できなかったものを出す" '[["mise の 1 件を確認できない",1]]' "$(summary '.patch.errors | map([.message, .count])')"
-: >"${FAKE}/mise.err"; mv "${FAKE}/mise.bak" "${FAKE}/mise.json"; rm "${FAKE}/fail-aws"
-run patch >/dev/null
-check "直った失敗と確認は出さない" '[[],[]]' "$(summary '[.patch.failed, .patch.errors]')"
-check "直った後の更新は出す" 1 "$(summary '.patch.updated | map(select(.name == "aws")) | length')"
-/usr/bin/jq 'map(.time -= 5 * 86400 | .at = "2026-12-28 11:10")' "${st}/runs.json" >"${FAKE}/runs" && cp "${FAKE}/runs" "${st}/runs.json"
-check "4 日より前の結果は出さず、止まっていれば日時で分かる" '[0,"2026-12-28 11:10"]' "$(summary '[(.patch.updated | length), .patch.last_finished]')"
-echo old >"${FAKE}/cert"; echo new >"${FAKE}/bundle"
-check "頼む操作は、今の状態を調べて出す" 1 "$(summary '.patch.actions | length')"
-
 setup changed
 run list >/dev/null
 sed -i '' 's/1\.4\.0/2.0.0/' "${FAKE}/mise.json"
@@ -292,31 +269,24 @@ check "試運転では更新しない" "" "$(upgrades)"
 run --dry-run list >/dev/null
 check "試運転の状態は別の場所に書く" "no yes" "$([ -e "${st}/pending.json" ] && echo yes || echo no) $([ -e "${st}/dry-run/pending.json" ] && echo yes || echo no)"
 
-# ---------- LaunchAgent の入れ替え ----------
+# ---------- 以前の LaunchAgent を外す ----------
 setup agent
 stub launchctl <<'S'
 f="${FAKE}/loaded"
 case "$1" in
   print) grep -qxF "${2##*/}" "${f}" ;;
   bootout) grep -vxF "${2##*/}" "${f}" >"${f}.new"; mv "${f}.new" "${f}" ;;
-  bootstrap) basename "$3" .plist >>"${f}"; [ -e "$3" ] ;;
 esac
 S
-agents="${FAKE}/home/Library/LaunchAgents"; old_st="${st}-notify"
-mkdir -p "${agents}" "${old_st}"
-touch "${agents}/com.ykm4.tool-updates-notify.plist" "${agents}/com.ykm4.tool-updates.plist"
-echo com.ykm4.tool-updates-notify >"${FAKE}/loaded"
-echo '["formula:held@1.0.1"]' >"${old_st}/skipped.json"; echo 前の記録 >"${FAKE}/home/Library/Logs/tool-updates-notify.log"
-# テンプレートの記法は plist のハッシュのコメントだけなので、そのまま動かせる。
-agent() { HOME="${FAKE}/home" PATH="${stubs}:/usr/bin:/bin" /bin/bash "${root}/home/.chezmoiscripts/run_onchange_after_40-tool-updates-agent.sh.tmpl"; }
-agent
-check "古い LaunchAgent を外し、新しいものだけを登録する" "com.ykm4.tool-updates" "$(cat "${FAKE}/loaded")"
-check "古い plist を消す" "com.ykm4.tool-updates.plist" "$(ls "${agents}")"
-run list >/dev/null
-check "見送りの記録を引き継ぐ" 0 "$(out '.waiting | map(select(.name == "held")) | length')"
-check "ログを引き継ぐ" 1 "$(grep -c 前の記録 "${FAKE}/home/Library/Logs/tool-updates.log")"
-agent
-check "もう一度動かしても 1 つだけにする" "com.ykm4.tool-updates" "$(cat "${FAKE}/loaded")"
+agents="${FAKE}/home/Library/LaunchAgents"
+mkdir -p "${agents}"
+touch "${agents}/com.ykm4.tool-updates.plist" "${agents}/other.plist"
+printf '%s\n' com.ykm4.tool-updates other >"${FAKE}/loaded"
+unload() { HOME="${FAKE}/home" PATH="${stubs}:/usr/bin:/bin" /bin/bash "${root}/home/.chezmoiscripts/run_onchange_after_40-tool-updates-unload.sh"; echo $?; }
+check "成功する" 0 "$(unload)"
+check "以前の LaunchAgent だけを外す" other "$(cat "${FAKE}/loaded")"
+check "以前の plist だけを消す" other.plist "$(ls "${agents}")"
+check "もう一度動かしても成功する" 0 "$(unload)"
 
 echo "成功 ${pass} 件・失敗 ${fail} 件"
 [ "${fail}" = 0 ]
