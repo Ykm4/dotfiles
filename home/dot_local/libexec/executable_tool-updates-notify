@@ -2,7 +2,7 @@
 # グローバルの mise ツールと Homebrew の formula・cask のうち、古くなったものを調べて更新する。
 # patch は LaunchAgent の com.ykm4.tool-updates-notify が毎日 11:10 に自動で更新する。claude にもアプリにも頼らない。
 # minor・major などは、水曜と土曜に Claude アプリのスケジュール済みタスクが説明し、ユーザーが会話で選んだものだけを更新する。
-# タスクの手順と権限は ~/.local/share/tool-updates にある。
+# 手順はタスクの指示の欄に、使える道具の制限は ~/.local/share/tool-updates/.claude にある。
 #
 # 選んでもらうのは、自分で名指しして入れたもの（mise のグローバル設定・Brewfile・brew leaves --installed-on-request）だけにする。
 # ほかのツールが使う部品は、patch だけを自動で入れる。部品の minor・major は、親と一緒に上がるときか、tools:update で上げる。

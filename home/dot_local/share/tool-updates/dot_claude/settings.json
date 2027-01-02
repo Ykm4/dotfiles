@@ -14,8 +14,7 @@
       "mcp__claude-artifacts__publish_files",
       "mcp__claude-artifacts__publish_version",
       "mcp__claude-artifacts__edit_version",
-      "Edit(/summary.html)",
-      "Edit(/artifact-url.txt)"
+      "Edit(/summary.html)"
     ],
     "ask": ["Bash(~/.local/libexec/tool-updates-notify apply *)"]
   },

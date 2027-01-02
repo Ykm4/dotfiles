@@ -23,10 +23,7 @@ case "${tool}" in
     ;;
   Write | Edit)
     path="$(field .tool_input.file_path)" || deny "書き込み先を読めない呼び出し"
-    case "${path}" in
-      "${dir}/summary.html" | "${dir}/artifact-url.txt") ;;
-      *) deny "summary.html と artifact-url.txt 以外への書き込み" ;;
-    esac
+    [ "${path}" = "${dir}/summary.html" ] || deny "summary.html 以外への書き込み"
     ;;
   Read)
     path="$(field .tool_input.file_path)" || deny "読む場所を読めない呼び出し"
