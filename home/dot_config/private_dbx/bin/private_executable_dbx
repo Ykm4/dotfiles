@@ -25,6 +25,7 @@ TARGET_DRIVER=""
 TEMP_DIR=""
 USQL_CONFIG_FILE=""
 USQL_INIT_FILE=""
+USQL_STAGE_FILE=""
 FORWARD_SOCKET=""
 FORWARD_SPEC=""
 FORWARD_ACTIVE=0
@@ -227,6 +228,7 @@ init_temp_dir() {
   TEMP_DIR=$("$MKTEMP_BIN" -d "${TMPDIR%/}/dbx.XXXXXXXX")
   USQL_CONFIG_FILE="$TEMP_DIR/config.yaml"
   USQL_INIT_FILE="$TEMP_DIR/init.sql"
+  USQL_STAGE_FILE="$TEMP_DIR/stage"
   FORWARD_SOCKET="$TEMP_DIR/forward.sock"
 }
 
@@ -321,6 +323,7 @@ ensure_control_master() {
   # 以後の -O forward が ssh-askpass での確認を要求して `Master refused forwarding request: Permission denied` で失敗する。
   "$RM_BIN" -f -- "$CONTROL_PATH"
   if ! "$SSH_BIN" "${SSH_OPTIONS[@]}" -o ControlMaster=yes -Nf -- "$BASTION"; then
+    printf 'dbx: 上の ssh のエラーが timed out なら、踏み台の停止か、踏み台で許可された接続元 IP の変更が考えられます。\n' >&2
     die "ControlMaster を起動できませんでした: $BASTION"
   fi
   if ! master_is_alive; then
@@ -448,19 +451,59 @@ Path(os.environ["DBX_CONFIG_FILE"]).write_text("\n".join(lines) + "\n", encoding
 PY
 }
 
+# usql がどこまで進んだかを記録するメタコマンドを返す。
+# on_error_stop により失敗した後のコマンドは実行されないため、最後に残った値が、済んだ段階を表す。
+# ファイルの場所は環境変数 DBX_STAGE_FILE で渡す。
+stage_command() {
+  printf '%s' "\\! echo $1 > \"\$DBX_STAGE_FILE\""
+}
+
+# 最後に済んだ段階を返す。何も済んでいなければ空になる。
+completed_stage() {
+  if [[ -r $USQL_STAGE_FILE ]]; then
+    printf '%s' "$(<"$USQL_STAGE_FILE")"
+  fi
+}
+
+# usql が失敗したとき、失敗した段階を標準エラーに添える。
+# 段階はエラー番号から推測せず、stage_command の記録だけで決める。
+report_failure() {
+  case $(completed_stage) in
+    '')
+      printf 'dbx: [A] DB への接続の段階（認証と接続時の設定を含む）で失敗しました（読み取り専用の開始と SQL は実行していません）。\n' >&2
+      if [[ $TARGET_DRIVER == mysql ]]; then
+        printf 'dbx: エラー番号が 1045 なら認証の失敗、1193 なら MySQL の版が古く transaction_read_only を知らないことが原因です。\n' >&2
+      fi
+      ;;
+    connected)
+      printf 'dbx: [B] 読み取り専用の開始で失敗しました（DB への接続と認証は成功。SQL は実行していません）。\n' >&2
+      ;;
+    read_only)
+      printf 'dbx: [B] 読み取り専用を開始した後の sql_mode の設定で失敗しました（SQL は実行していません）。\n' >&2
+      ;;
+    ready)
+      printf 'dbx: [C] 指定した SQL の実行で失敗しました（DB への接続・認証・読み取り専用の開始は成功）。\n' >&2
+      if [[ $TARGET_DRIVER == mysql ]]; then
+        printf 'dbx: エラー番号が 1792 なら、読み取り専用の保護が書き込みを拒否したもので、正常な動作です。\n' >&2
+      fi
+      ;;
+  esac
+}
+
 # 対話モードの開始時に usql が実行するスクリプトを書く。
 # usql 0.22 は config.yaml の init: を実行しないため、別のファイルにして USQLRC で渡す。
 write_usql_init() {
   local driver=$1
 
-  : >"$USQL_INIT_FILE"
+  printf '%s\n' "$(stage_command connected)" >"$USQL_INIT_FILE"
   if [[ $driver == mysql ]]; then
     printf '%s\n' "$MYSQL_READ_ONLY_SQL;" >>"$USQL_INIT_FILE"
   fi
   printf '%s\n' '\begin -read-only' >>"$USQL_INIT_FILE"
   if [[ $driver == mysql ]]; then
-    printf '%s\n' "SET SESSION sql_mode='';" >>"$USQL_INIT_FILE"
+    printf '%s\n' "$(stage_command read_only)" "SET SESSION sql_mode='';" >>"$USQL_INIT_FILE"
   fi
+  printf '%s\n' "$(stage_command ready)" >>"$USQL_INIT_FILE"
 }
 
 prepare_connection() {
@@ -504,19 +547,24 @@ run_query() {
   local usql_args=(-X -w -q -J -U on_error_stop=on)
 
   prepare_connection "$target"
+  usql_args+=(-c "$(stage_command connected)")
   if [[ $TARGET_DRIVER == mysql ]]; then
     usql_args+=(-c "$MYSQL_READ_ONLY_SQL")
   fi
   usql_args+=(-c '\begin -read-only')
   if [[ $TARGET_DRIVER == mysql ]]; then
-    usql_args+=(-c "SET SESSION sql_mode=''")
+    usql_args+=(-c "$(stage_command read_only)" -c "SET SESSION sql_mode=''")
   fi
-  usql_args+=(-c "$sql" target)
+  usql_args+=(-c "$(stage_command ready)" -c "$sql" target)
 
   set +e
-  TZ=UTC USQL_CONFIG="$USQL_CONFIG_FILE" "$USQL_BIN" "${usql_args[@]}"
+  TZ=UTC USQL_CONFIG="$USQL_CONFIG_FILE" DBX_STAGE_FILE="$USQL_STAGE_FILE" "$USQL_BIN" "${usql_args[@]}"
   status=$?
   set -e
+
+  if [[ $status -ne 0 ]]; then
+    report_failure
+  fi
 
   return "$status"
 }
@@ -533,9 +581,14 @@ run_shell() {
   # 読み取り専用の開始に失敗したときは、on_error_stop により対話に入らず終了する。
   set +e
   HOME="$TEMP_DIR/home" TZ=UTC USQL_CONFIG="$USQL_CONFIG_FILE" USQLRC="$USQL_INIT_FILE" \
-    "$USQL_BIN" -w -U on_error_stop=on target
+    DBX_STAGE_FILE="$USQL_STAGE_FILE" "$USQL_BIN" -w -U on_error_stop=on target
   status=$?
   set -e
+
+  # ready まで進んでいれば対話に入った後の終了なので、段階は添えない。
+  if [[ $status -ne 0 && $(completed_stage) != ready ]]; then
+    report_failure
+  fi
 
   return "$status"
 }
