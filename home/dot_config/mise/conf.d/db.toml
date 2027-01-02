@@ -9,6 +9,8 @@ run = '"{{vars.dbx}}" query "${usage_target?}" "${usage_sql:-}"'
 
 [tasks."db:shell"]
 description = "踏み台経由で DB の対話セッションを開く"
+# 端末を usql に直接つなぐ。mise 2027.1.1 から、指定しないタスクは標準入力が切り離される。
+interactive = true
 usage = '''
 arg "<target>" help="接続先。db:ls で一覧できる"
 complete "target" run="{{vars.dbx}} ls --names"
